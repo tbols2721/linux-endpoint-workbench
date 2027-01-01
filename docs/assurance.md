@@ -43,6 +43,8 @@ date/time (UTC) and reviewer. Use these states:
 - **Blocked / unknown:** the test or evidence was unavailable or inconclusive.
 - **Not applicable:** explicit rationale and approval; not merely skipped.
 
+A control that belongs to a later stage must show **Deferred / not applicable to current stage**, with the triggering stage and rationale, not green or implemented. A current-stage requirement with missing evidence stays blocked or unknown. Only an independently accepted receipt can establish a verified result.
+
 A change to a trust boundary, schema, rule set, dependency, build toolchain,
 model, security policy or source invalidates the relevant evidence until it is
 rechecked. Public receipts should contain synthetic IDs, hashes, aggregate
@@ -59,7 +61,7 @@ grant authority or bypass policy.
 | Trust transition | Required control objective |
 | --- | --- |
 | Operator to workbench | Explicit authorized scope and operation; select inputs deliberately; no implicit local discovery, arbitrary path read, live host access or remote integration. |
-| Evidence to parser | Bounded schema, canonical versioning, explicit validation, no evaluation of data as code, dynamic loading or shell interpretation. Every rejected or partial record has an honest status. |
+| Evidence to parser | Bounded schema, canonical versioning, explicit validation, no evaluation of data as code, dynamic loading or shell interpretation. Every rejected or partial record has an honest status, separate from security findings. |
 | Validated evidence to detection/report | Deterministic bounded analysis; no side effects or actions from input fields; findings link rule version, evidence, confidence and limitations. Output is inert, escaped and safe to inspect. |
 | Analysis to AI/tool interface (future) | AI inputs and outputs are untrusted; deny by default, narrow allowlists and independently enforced authorization at each tool boundary. No permission expansion or hidden external calls. |
 | Collector to local store (future) | Only approved sources and fields, least capability, privilege separated from parser/UI, resource bounds, authenticated channel and explicit loss accounting. |
@@ -107,7 +109,7 @@ digest can detect a change against a trusted reference; a digest delivered in th
 same untrusted bundle does not authenticate the producer. A local hash chain can
 detect some reorder, substitution and discontinuity when checked against a
 trusted checkpoint; it does not prove completeness, defeat a privileged host
-attacker, or prevent deletion/replay of a whole chain.
+attacker, or prevent deletion/replay of a whole chain. Replay and whole-chain substitution tests require an independently trusted expectation for the capture/sequence/checkpoint or freshness window; if that expectation does not exist, replay resistance is not evaluable. Do not infer freshness from a signature or digest alone.
 
 Before any live evidence or security-sensitive export, independently assess
 signature or authenticated-checkpoint requirements, key custody and trust roots,
@@ -214,6 +216,8 @@ versions reproducible. Fuzzing, if added, uses synthetic data, a resource-limite
 isolated runner and locally recorded minimized failure cases. Report test limits;
 a crash-free fuzz run does not establish absence of defects.
 
+Keep parser rejection diagnostics and source-health or coverage states separate from security findings. Rejected data must not enter analysis; a failed input check is not itself evidence of a compromised endpoint. Source-health observations may explain why analysis is not evaluable, but must not inflate detector hits.
+
 Measure not only rule hits but the correct handling of evidence quality. Publish
 the size and composition of fixture sets, rule and schema versions, per-case
 classification, failures and exclusions. Use separate development and held-out
@@ -268,7 +272,7 @@ or evidence of compliance. Version status checked 2027-01-01.
 | [NIST SP 800-218A (final, 2024-07-26)](https://csrc.nist.gov/pubs/sp/800/218/a/final) | AI software-development considerations where model/system components are introduced. Not a claim that this project develops foundation models. |
 | [CISA and partners, Secure by Design Software (2023-10)](https://www.cisa.gov/sites/default/files/2023-10/Shifting-the-Balance-of-Cybersecurity-Risk-Principles-and-Approaches-for-Secure-by-Design-Software.pdf) | Secure defaults, product responsibility, transparent limitations, leadership and memory-safe design. |
 | [NSA/CISA/ODNI ESF, Securing the Software Supply Chain: Recommended Practices for Developers](https://www.cisa.gov/sites/default/files/2023-12/ESF_SECURING_THE_SOFTWARE_SUPPLY_CHAIN_DEVELOPERS.pdf) | Review build and signing boundaries, protect source, tools and third-party dependencies. |
-| [NSA, Recommendations for SBOM Management (2023-12)](https://media.defense.gov/2023/Dec/14/2003359097/-1/-1/0/CSI-SCRM-SBOM-MANAGEMENT.PDF) | SBOM generation, provenance, maintenance and correlation; do not equate inventory with security. |
+| [NSA, Recommendations for SBOM Management (v1.1, 2024-01)](https://media.defense.gov/2023/Dec/14/2003359097/-1/-1/1/CSI-SCRM-SBOM-Management-v1.1.PDF) | SBOM generation, provenance, maintenance and correlation; do not equate inventory with security. |
 | [SLSA v1.2, approved build provenance and verification](https://slsa.dev/spec/v1.2/verifying-artifacts) | Verify artifact digest, provenance signature, trusted builder and build expectations. Do not assert a SLSA assurance level without assessment. |
 | [SPDX 3.0.1 specification](https://spdx.dev/wp-content/uploads/sites/31/2024/12/SPDX-3.0.1-1.pdf) | Interoperable component inventory format, relationships, license and provenance metadata. Format choice is not evidence of inventory completeness. |
 | [NSA and partners, Shared Vision of SBOM for Cybersecurity (2025-09)](https://media.defense.gov/2025/Sep/03/2003791481/-1/-1/0/JOINT-GUIDANCE-A-SHARED-VISION-OF-SOFTWARE-BILL-OF-MATERIALS-FOR-CYBERSECURITY.PDF) | Supplier/customer component transparency and lifecycle asset stewardship. |
@@ -294,5 +298,4 @@ actual deployment; a matching control identifier alone provides no assurance.
 
 Next: align acceptance IDs and fixtures with the architecture, AI and offline
 MVP tracks once their exact schema and test boundaries are established. Request
-independent review before adopting thresholds as release criteria. The first
-24-hour work remains research and offline evidence, not production security.
+independent review before adopting thresholds as release criteria. The current scope remains research and offline evidence, not production security.
