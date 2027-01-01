@@ -92,12 +92,16 @@ def resolve_reference(items, reference, identifiers):
 
 
 def notification_descriptor(tool, reference):
-    if type(reference) is not dict:
+    if (type(reference) is not dict
+            or not reference.keys() <= {"id", "index", "guid", "toolComponent", "properties"}
+            or ("properties" in reference and type(reference["properties"]) is not dict)):
         raise GateError("Malformed notification descriptor reference.")
     component_ref = reference.get("toolComponent", {})
     extensions = tool.get("extensions", [])
-    if (type(component_ref) is not dict or type(extensions) is not list
-            or any(type(item) is not dict for item in extensions)):
+    if (type(component_ref) is not dict
+            or not component_ref.keys() <= {"name", "index", "guid", "properties"}
+            or ("properties" in component_ref and type(component_ref["properties"]) is not dict)
+            or type(extensions) is not list or any(type(item) is not dict for item in extensions)):
         raise GateError("Malformed SARIF tool component metadata.")
     driver = tool["driver"]
     if reference_index(component_ref) is not None:

@@ -169,3 +169,27 @@ class SarifTests(unittest.TestCase):
             file.write_text(json.dumps({"version": "2.1.0", "runs": [run]}))
             with self.assertRaisesRegex(GATE.GateError, "error notification"):
                 GATE.codeql_gate(root)
+            # Explicit extension override is the effective severity.
+            invocation = run["invocations"][0]
+            invocation["notificationConfigurationOverrides"] = [{
+                "descriptor": {"id": "notice", "toolComponent": {"index": 0}},
+                "configuration": {"level": "note"},
+            }]
+            file.write_text(json.dumps({"version": "2.1.0", "runs": [run]}))
+            self.assertEqual(GATE.codeql_gate(root), 1)
+            invocation.pop("notificationConfigurationOverrides")
+            notice = invocation["toolConfigurationNotifications"][0]
+            # Conflicting index/identifier cannot silently select another descriptor.
+            notice["descriptor"]["id"] = "different-id"
+            file.write_text(json.dumps({"version": "2.1.0", "runs": [run]}))
+            with self.assertRaises(GATE.GateError):
+                GATE.codeql_gate(root)
+            # Unindexed duplicate descriptor IDs are ambiguous.
+            notice["descriptor"]["id"] = "notice"
+            notice["descriptor"].pop("index")
+            run["tool"]["extensions"][0]["notifications"].append(
+                {"id": "notice", "defaultConfiguration": {"level": "warning"}}
+            )
+            file.write_text(json.dumps({"version": "2.1.0", "runs": [run]}))
+            with self.assertRaises(GATE.GateError):
+                GATE.codeql_gate(root)
