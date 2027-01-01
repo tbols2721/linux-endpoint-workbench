@@ -45,6 +45,9 @@ jobs:
 
   static:
     name: CodeQL full Python source analysis
+    env:
+      # The result gate covers the full source snapshot even on pull requests.
+      CODEQL_ACTION_DIFF_INFORMED_QUERIES: 'false'
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
