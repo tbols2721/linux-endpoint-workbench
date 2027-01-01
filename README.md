@@ -33,3 +33,18 @@ coincidence. All findings cite supplied evidence. It does not authenticate
 evidence, collect host data, execute tool requests, detect real compromise
 with validated accuracy, or prevent attacks. Report output stays local.
 Do not provide raw sensitive data or real endpoint logs to this repository.
+
+## Synthetic stress benchmark
+
+Generate reproducible benign evidence and a separate ground-truth report:
+```sh
+python3 -B -m endpoint_workbench.synthetic --seed 17 --groups 1 --windows 3
+python3 -B -m endpoint_workbench.synthetic --seed 17 --groups 1 --windows 3 --format truth
+python3 -B -m tools.synthetic_benchmark --seed 17 --groups 8 --windows 30
+```
+The largest generator case covers 128 assets and 1,984 events. The bounded
+benchmark verifies the supplied-evidence analyzer's exact rule semantics and
+measures local parse/analyze latency and traced Python allocations only.
+See [synthetic scenario and benchmark documentation](docs/synthetic-benchmark.md).
+It does not collect live endpoint evidence or measure operational detection
+effectiveness.
