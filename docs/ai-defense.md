@@ -1,6 +1,6 @@
 # AI defense: control objectives and research roadmap
 
-**Status:** proposed design, not implemented or operationally verified. Research snapshot: 2026-12-31 (US Central). Read with the [project charter](charter.md).
+**Status:** proposed design, not implemented or operationally verified. Research snapshot: 2026-12-31 (US Central).
 
 ## 1. Mission and limits
 
@@ -112,7 +112,13 @@ If AI-assisted investigation is added later, treat its output as advisory. The o
 
 **Objective:** a benign imported record containing instruction-like text remains plain evidence and cannot modify configuration, start another process or trigger a network operation.
 
-## 4. Evidence and decision semantics
+## 4. Initial offline v1 boundary
+
+The initial implementation design is narrower than the complete requirements above. The normative `docs/evidence-schema.md` defines the supported fields and rules. Critically, v1 accepts caller-supplied opaque asset identifiers, not authenticated principal or workload identities. It compares a supplied `approved_sha256` to an `integrity` observation's `observed_sha256` and an `ai_agent`'s supplied `allowed_actions` to a `tool_request` action label. These comparisons do not verify a signature, manifest, actor, decision, or execution. A matching value or an allowed action label is not a security finding or an admission decision.
+
+The v1 prototype reports explicit unavailable, unreported and stale telemetry states; missing integrity baselines/observations and missing action policies; and a descriptive coincidence between supplied activity and CPU data in a fixed 60-second window. That coincidence is not measured quota enforcement, causal attribution, or a threat verdict. The report uses scope-limited references to validated fixture fields. It produces stdout only; it has no persistent store, live collector, active tool-call path or model execution. The [matrix](ai-defense-matrix.md#initial-offline-v1-trace) distinguishes which proposed tests have a limited v1 analogue and which need future evidence or interfaces. No matrix item is asserted verified here.
+
+## 5. Evidence and decision semantics
 
 These are proposed concepts for discussion with the common evidence-schema maintainers, not a second schema or a prescribed JSON serialization.
 
@@ -129,7 +135,7 @@ A finding can report **positive evidence of a mismatch**, **a denied request**, 
 
 In a future live system an enforcement point may deny a policy-sensitive action if identity, integrity, authorization or applicable policy cannot be established. The observer may report that evidence is missing. Do not make an optional observer the sole availability dependency for unrelated essential services. Design and review any active blocking, isolation, recovery and operator override separately.
 
-## 5. What we reject
+## 6. What we reject
 
 - **AI-authorship or malicious-intent classifier as a primary security boundary:** reliability and attribution remain unproven. Use independently observed behavior and authority instead.
 - **A universal prompt-injection filter:** input validation can help with known constraints but cannot ensure that model-generated decisions are safe. Constrain actions outside the model.
@@ -138,19 +144,19 @@ In a future live system an enforcement point may deny a policy-sensitive action 
 - **An all-powerful local agent or automatic response:** a compromised analyzer could magnify harm. Keep analysis offline and decisions non-operational first.
 - **Vendor AV dependence or rolling our own cryptography:** first-party rules and evidence models are compatible with established, independently maintained security primitives.
 
-## 6. Prioritized work
+## 7. Prioritized roadmap
 
 | Phase | Deliverable | Gate before proceeding |
 | --- | --- | --- |
-| P0 / first 24-hour design | Threat classes, controls, trust boundaries, synthetic matrix, schema alignment and source review. | Independent review of evidence links, privacy, failure modes and explicit limitations. No prevention claim. |
-| P1 / offline MVP | Bounded normalized synthetic events and deterministic artifact, authorization and quota mismatch findings. Use approved fixtures only. | Pass mapped positive, negative, missing and malformed cases; deterministic output; no host reads, arbitrary process execution, network or model access. |
+| P0 / design | Threat classes, controls, trust boundaries, synthetic matrix, schema alignment and source review. | Independent review of evidence links, privacy, failure modes and explicit limitations. No prevention claim. |
+| P1 / offline MVP | Bounded normalized synthetic events; compare supplied artifact digests and declared action labels; report unknown telemetry and descriptive activity/CPU coincidence. Use synthetic fixtures only. | Test exact v1 comparisons, absence, malformed inputs, deterministic output and source boundaries. No live host collection, arbitrary process execution, network or model access. |
 | P2 / offline provenance and policy analysis | Verify an artifact manifest using fixed test keys and a reviewed library, validate exact revisions and policy lineage, produce typed explanations and scale tests. | Independently establish cryptographic verification, rejection and recovery cases, resource bounds, and version compatibility. Synthetic verification is still not operational trust. |
 | P3 / authorized lab research | Review least-privilege collectors and test only in a separately authorized isolated environment. Compare observed events with known ground truth. | Measured coverage, privacy, reliability, loss, performance, isolation and failure behavior. No live host deployment by default. |
 | P4 / distinct future prevention | Design narrowly scoped policy enforcement for model admission and tool/data access; plan safe recovery and review. | Separate authorization, independent review, staged allow/deny tests and operator approval. No autonomous remediation. |
 
 P0 design confidence is high for the separation of authority, provenance and telemetry, supported by the sources below. Implementation feasibility and actual accuracy are unmeasured. Detection quality depends on evidence that specific collectors and applications can reliably expose. Prompt-injection robustness, malicious intent attribution, semantic model poisoning, production behavior and privacy protection require independent research and validation; they are not established by the initial fixtures.
 
-## 7. References and source status
+## 8. References and source status
 
 The following are public primary sources. The citations identify design inputs, not compliance claims. Source pages were checked on 2026-12-31 US Central. Frameworks and taxonomies change: cite the edition when mapping identifiers, do not treat a living catalog as a fixed control baseline.
 
