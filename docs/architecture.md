@@ -67,7 +67,7 @@ References: [procfs][proc], [cgroup v2][cgroup], [journal fields][journal-fields
 
 See [ADR 0001](adr/0001-offline-first-privilege-separation.md), [ADR 0002](adr/0002-process-identity-time-and-loss.md) and [ADR 0003](adr/0003-telemetry-source-tiers.md).
 
-A staged first-party design is preferable to mandatory live eBPF. Existing sources provide bounded evidence at lower privilege but cannot reconstruct all events. A later native adapter may improve coverage of short-lived changes; supported event types must be independently tested. Kernel tracepoints and BTF relocation do not guarantee the same hook semantics, fields or features on every kernel.
+A staged first-party design is preferable to mandatory live eBPF. Existing sources provide bounded evidence at lower privilege but cannot reconstruct all events. A later native adapter may improve coverage of short-lived changes; supported event types must be independently tested. See the [proposed local adapter acceptance specification](adapter-acceptance.md) for source field allowlists, bounded fixture oracles and the opt-in lab gate. Kernel tracepoints and BTF relocation do not guarantee the same hook semantics, fields or features on every kernel.
 
 ### Source-specific normalization and resource safety
 
