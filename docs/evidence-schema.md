@@ -139,11 +139,60 @@ baselines. Reports from historical/stale evidence may still describe old
 observations; check coverage and observation scope. Empty findings mean only that
 no rule matched the supplied observations, not that the endpoint is healthy.
 
+## Evidence-quality view v1
+
+The separate `quality` command accepts the same validated schema v1 inputs
+and does not modify, replace or add health conclusions to the analyzer's
+report. It has an independent `quality_report_version: 1`; it includes the
+exact input SHA-256, bundle ID, analysis reference time, evidence schema
+version, illustrative freshness threshold and per-asset/signal rows.
+
+Each expected signal has a row, in stable asset ID/signal order:
+
+- `source_state` is the supplied telemetry state, `unreported` if absent,
+  or `stale` when the source age exceeds 3,600 seconds. The source timestamp
+  and age are null if not supplied.
+- `observation_class` distinguishes `event_driven` tool requests from
+  supplied `sample` observations (activity, performance, integrity). The
+  classification does not assume a periodic collection schedule.
+- `observation_state` is `not_supplied` if there are no linked events,
+  `stale` if the latest event age exceeds 3,600 seconds or
+  `within_threshold` otherwise. It is based on the latest observation,
+  not the timestamp of the telemetry declaration. An available source can
+  contain no observation or only stale observations. Neither source state
+  nor event recency demonstrates complete collection.
+- `latest_observed_at` is the greatest supplied event timestamp;
+  `latest_age_seconds` is analysis_at minus that timestamp.
+  `source_to_latest_gap_seconds` is the source timestamp minus the latest
+  event timestamp. All three are null without a supplied event;
+  zero remains a valid and distinct measured value.
+- `observation_count` counts supplied events; `latest_timestamp_count`
+  counts events tied at the latest timestamp. Evidence references include
+  the asset and linked telemetry when present, plus exactly one
+  representative event: the lexicographically smallest event ID at the
+  latest timestamp. That representative is not the only event in a tie
+  and does not imply ordering or causation.
+- The same fixed threshold serves as a teaching measure, not a guarantee
+  of freshness, expected collection cadence, completeness, loss, or
+  evidence of operational safety. For an event-driven tool request,
+  `not_supplied` does not establish that no request occurred.
+
+The view has at most 384 rows and three evidence references per row,
+regardless of how many events share a timestamp. It performs one bounded
+pass through the supplied events and does not copy event payloads, raw
+approved/observed digests, action labels, policies, input paths, or real
+endpoint details. The report is deterministic for identical bytes; if event
+order changes, row semantics are unchanged but the input fingerprint changes.
+Output remains local stdout only; whole-bundle validation failures yield no
+partial report.
+
 ## Use
 
 ```sh
 python3 -B -m endpoint_workbench analyze --input fixtures/synthetic.json --format json
 python3 -B -m endpoint_workbench analyze --input fixtures/synthetic.json --format markdown
+python3 -B -m endpoint_workbench quality --input fixtures/synthetic.json --format json
+python3 -B -m endpoint_workbench quality --input fixtures/synthetic.json --format markdown
 ```
 
 Reports go to stdout only. No state file, credential store, network request,

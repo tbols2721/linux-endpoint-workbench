@@ -22,6 +22,7 @@ connection required. Run against the included synthetic fixture:
 ```sh
 python3 -B -m endpoint_workbench analyze --input fixtures/synthetic.json --format json
 python3 -B -m endpoint_workbench analyze --input fixtures/synthetic.json --format markdown
+python3 -B -m endpoint_workbench quality --input fixtures/synthetic.json --format markdown
 python3 -B -m unittest discover -s tests -v
 ```
 
@@ -33,6 +34,13 @@ coincidence. All findings cite supplied evidence. It does not authenticate
 evidence, collect host data, execute tool requests, detect real compromise
 with validated accuracy, or prevent attacks. Report output stays local.
 Do not provide raw sensitive data or real endpoint logs to this repository.
+
+The separate `quality` command distinguishes source availability from the
+recency of the latest supplied observation. It reports evidence counts,
+nullable timestamps and one reproducible representative event ID per
+asset/signal. Event-driven silence never establishes that no request occurred.
+No original event payload, baseline or tool-policy value appears in this view.
+See [evidence-quality report semantics](docs/evidence-schema.md#evidence-quality-view-v1).
 
 ## Synthetic stress benchmark
 
