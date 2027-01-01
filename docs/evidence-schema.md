@@ -1,0 +1,158 @@
+# Offline evidence schema v1
+
+This document is normative for the initial **offline, unprivileged prototype**.
+See [synthetic fixture](../fixtures/synthetic.json). The schema describes supplied
+observations, not authenticated operating-system telemetry. Do not include
+actual hostnames, paths, user identities, process arguments, messages, model
+inputs/outputs, prompts, credentials, API responses, or executable content.
+Use synthetic or explicitly approved, pseudonymized and minimized evidence only.
+
+## Input and bounds
+
+Use UTF-8 JSON, with exactly the documented keys and integer numbers only.
+The analyzer rejects the entire bundle on schema or I/O failure, emits no
+partial report, and gives a sanitized error (exit 1). Bad CLI arguments exit 2.
+It rejects unknown fields, duplicate object keys (including equivalent escaped
+names), non-integer/nonfinite numbers, malformed JSON and invalid Unicode in
+identifiers. A digest is a canonical lowercase SHA-256 hex string.
+
+| Resource | Limit |
+|---|---:|
+| Bytes read | 524,288 |
+| JSON nesting depth | 8 |
+| Fields per object | 16 |
+| Assets | 1–128 |
+| Telemetry rows | 0–512 |
+| Events | 0–2,000 |
+| ID length | 1–64 ASCII characters |
+| UTC epoch seconds | 0–4,102,444,799 |
+
+IDs match `[A-Za-z0-9][A-Za-z0-9_.-]{0,63}`. They are opaque pseudonyms,
+not real identities. Uniqueness is per entity type; reports prefix references
+with `asset:`, `telemetry:` and `event:`. Timestamps are integer UTC Unix seconds,
+with a supplied analysis reference time, not the analyzer's clock.
+
+The Linux CLI reads only one explicit regular `.json` file. It rejects parent
+traversal, symlink path components, direct `/proc`, `/sys`, and `/dev` paths,
+empty/oversized files, directories, pipes and devices. It traverses directories
+with no-follow relative descriptors and obtains the final file's identity with
+`O_PATH` before opening for reading. It reopens that exact regular file through
+`/proc/self/fd` (the process's own descriptor, not endpoint telemetry).
+A missing procfs interface fails closed. Size and identity metadata are compared
+before and after reading to reject observed changes. This is not proof of
+authenticity against a privileged adversary or arbitrary mounted filesystems.
+No directory enumeration, process discovery or automatic collection occurs.
+
+## Bundle
+
+Required root object fields:
+
+- `schema_version`: integer 1.
+- `bundle_id`: ID.
+- `analysis_at`: UTC epoch seconds.
+- `assets`: array, at least one asset.
+- `telemetry`: array.
+- `events`: array.
+
+### Assets
+
+Required fields: `id`, `kind`. Supported asset types and expected synthetic
+signals:
+
+| kind | expected signals |
+|---|---|
+| `host` | activity, performance |
+| `executable` | integrity |
+| `dependency` | integrity |
+| `model_artifact` | integrity |
+| `ai_agent` | tool_request, activity, performance |
+
+Optional fields: `approved_sha256` for integrity-bearing assets;
+`allowed_actions` for ai_agent only. A missing baseline means unavailable, not
+matching. The allowed-actions list is unique and contains only
+`read_workspace`, `write_workspace`, `network_request`, `exec_local`,
+`read_config`. Empty means no actions declared allowed. Omitted means policy
+unknown. These are labels on supplied observations, not executable commands or
+capabilities that this CLI can activate.
+
+### Telemetry coverage
+
+Required fields: `id`, `asset_id`, `signal`, `state`. Each asset/signal pair
+may appear once, and must match the asset's expected synthetic signals above.
+States: `available`, `missing`, `denied`, `unsupported`, `timeout`.
+`observed_at` is required only with available and must be no later than
+analysis_at. Other states must omit it. An absent asset/signal record appears
+as `unreported` in a report. Available signals older than 3,600 seconds relative
+to analysis_at become `stale` in reports. Unavailable, stale and unreported
+are unknown, never healthy. Available with zero events is not a health assertion.
+
+### Events
+
+Required fields: `id`, `asset_id`, `telemetry_id`, `kind`, `observed_at`,
+`payload`. Kind matches the linked asset's available telemetry signal.
+The referenced asset and telemetry must exist and belong together. An event
+timestamp must be no later than the linked telemetry's observation timestamp.
+No event can reference unavailable telemetry. The payload is an object of
+exactly one field:
+
+| kind | payload field | bounds |
+|---|---|---|
+| integrity | observed_sha256 | lowercase 64-hex SHA-256 |
+| tool_request | action | one of the action labels above |
+| activity | count | integer 0–1,000,000 |
+| performance | cpu_percent | integer 0–100 |
+
+An activity count is a normalized synthetic observation supplied by the caller;
+assume its counts are non-overlapping. CPU percent is a normalized sample, not
+raw host CPU counters. The schema rejects duplicate activity or performance
+samples for the same asset/signal/timestamp. Tool requests may share a timestamp
+if their IDs are distinct; a request is not evidence of execution.
+
+## Deterministic rule/report semantics
+
+The JSON report includes schema/report versions, bundle ID, SHA-256 of exact
+input bytes, analysis_at, coverage rows, findings, counts and limitations.
+A report does not contain the original observed/approved digest values or the
+input path. Input fingerprinting detects byte changes; it is not authentication.
+Each finding includes nullable `observed_at`: the event timestamp for a supplied
+observation, the telemetry timestamp for a stale signal, or the latest contributing
+sample timestamp for a correlation. Unknowns without an observation use null.
+Markdown displays the observation reference time for coverage and findings; an old
+mismatch is not an assertion of current compromise.
+Finding IDs are deterministic SHA-256 of canonical finding fields, sorted
+evidence references and measurements. Findings are sorted by asset/rule/ID.
+No current clock, randomness, inference API or external data affects results.
+
+- **Unknown**: unreported/unavailable/stale telemetry, missing digest baseline,
+  available integrity signal without observation, or missing tool policy.
+- **Observation**: mismatch relative to a supplied approved digest, or supplied
+  tool request outside declared action policy. Neither proves compromise,
+  execution, enforcement or prevention. A match is not a safety finding.
+- **Correlation**: sum supplied activity counts in a fixed 60-second UTC bucket
+  (threshold 100), compare maximum supplied CPU sample in the same asset/bucket
+  (threshold 80%). Both thresholds must be met. The window and measurements
+  are reported, with all contributing evidence references. No causal inference,
+  attacker attribution, statistical calibration or threat verdict.
+
+The fixed thresholds are synthetic teaching rules, not validated operational
+baselines. Reports from historical/stale evidence may still describe old
+observations; check coverage and observation scope. Empty findings mean only that
+no rule matched the supplied observations, not that the endpoint is healthy.
+
+## Use
+
+```sh
+python3 -B -m endpoint_workbench analyze --input fixtures/synthetic.json --format json
+python3 -B -m endpoint_workbench analyze --input fixtures/synthetic.json --format markdown
+```
+
+Reports go to stdout only. No state file, credential store, network request,
+privileged service or model inference exists. For an explicitly approved local
+report outside the checkout, set `umask 077` and redirect stdout to a
+user-controlled private file. Public repo/CI fixtures are synthetic only.
+Do not put raw logs or sensitive data into the repository.
+
+The CLI and source-boundary static checks use only the Python standard library.
+Read-only CI uses pinned checkout/CodeQL actions and a checksum-pinned redacted
+Gitleaks scan; these are supplementary gates, not evidence of real detection
+accuracy, availability, assurance certification or prevention.

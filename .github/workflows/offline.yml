@@ -1,0 +1,69 @@
+name: Offline workbench checks
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    name: Offline unit and adversarial tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: python3 --version
+      - run: python3 -B -m unittest discover -s tests -v
+      - run: |
+          umask 077
+          python3 -B -m endpoint_workbench analyze --input fixtures/synthetic.json --format json > /tmp/synthetic-report.json
+      - name: Verify offline source boundary
+        run: python3 -B tools/offline_checks.py static endpoint_workbench
+
+  security:
+    name: Tracked-source secret scan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: |
+          set -euo pipefail
+          tool=$(mktemp -d)
+          snapshot=$(mktemp -d)
+          trap 'rm -rf "$tool" "$snapshot"' EXIT
+          curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --retry 2 https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz -o "$tool/archive"
+          (cd "$tool" && echo '551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  archive' | sha256sum --check --strict)
+          tar -xzf "$tool/archive" -C "$tool" gitleaks
+          git archive HEAD | tar -xf - -C "$snapshot"
+          printf '[extend]\nuseDefault = true\n' > "$tool/rules.toml"
+          : > "$tool/empty.ignore"
+          (cd "$tool" && ./gitleaks dir --config="$tool/rules.toml" --gitleaks-ignore-path="$tool/empty.ignore" --redact=100 --no-banner --ignore-gitleaks-allow "$snapshot")
+
+  static:
+    name: CodeQL full Python source analysis
+    env:
+      # The result gate covers the full source snapshot even on pull requests.
+      CODEQL_ACTION_DIFF_INFORMED_QUERIES: 'false'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c
+        with:
+          languages: python
+          build-mode: none
+          tools: linked
+          queries: security-extended
+      - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c
+        with:
+          output: ${{ runner.temp }}/codeql-results
+          upload: never
+          upload-database: false
+      - name: Fail closed on reported CodeQL results
+        run: python3 -B tools/offline_checks.py sarif "$RUNNER_TEMP/codeql-results"
