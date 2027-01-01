@@ -20,6 +20,7 @@ Linux, Python 3.11+; no external Python packages, privileged service or live
 connection required. Run against the included synthetic fixture:
 
 ```sh
+python3 -B -m endpoint_workbench validate --input fixtures/synthetic.json --format json
 python3 -B -m endpoint_workbench analyze --input fixtures/synthetic.json --format json
 python3 -B -m endpoint_workbench analyze --input fixtures/synthetic.json --format markdown
 python3 -B -m endpoint_workbench quality --input fixtures/synthetic.json --format markdown
@@ -55,6 +56,19 @@ one latest representative event ID per outcome is retained; there is no raw
 digest, policy or action value in the view. A different source fingerprint
 does not establish a changed rule result. See [comparison explanation
 semantics](docs/evidence-schema.md#comparison-explanation-view-v1).
+
+## Evidence intake
+
+Run `validate` first when inspecting newly supplied or AI-generated evidence.
+It uses the same bounded file reader and strict schema as all analysis commands;
+it produces only a structural intake receipt, not a rule report. An accepted
+receipt includes the exact input fingerprint and supplied row counts, without
+asset IDs, event timestamps, paths, or payload values. A rejection uses a fixed
+stage label and sanitized explanation on stderr, no partial receipt on stdout.
+No input is authenticated, authorized, inferred, or collected by validation.
+An accepted bundle can still be false, incomplete, stale, or unsafe. Treat even
+the fingerprint and counts as potentially sensitive; keep receipts local.
+See the [intake receipt contract](docs/evidence-schema.md#structural-intake-receipt-v1).
 
 ## Synthetic stress benchmark
 

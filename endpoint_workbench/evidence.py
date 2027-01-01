@@ -33,6 +33,20 @@ PAYLOAD = {"integrity": "observed_sha256", "tool_request": "action",
 class EvidenceError(ValueError):
     """Safe error message, never includes input values or paths."""
 
+    def __init__(self, message):
+        super().__init__(message)
+        self.stage = None
+
+
+def at_stage(stage, operation, *args):
+    """Annotate the first failing validation stage without copying input data."""
+    try:
+        return operation(*args)
+    except EvidenceError as exc:
+        if exc.stage is None:
+            exc.stage = stage
+        raise
+
 
 def require(condition, message):
     if not condition:
@@ -159,25 +173,32 @@ def rows(value, maximum, minimum=0):
     return value
 
 
-def parse(data):
+def decode(data):
     require(type(data) is bytes and 0 < len(data) <= MAX_BYTES, "Invalid byte count.")
     try:
         text = data.decode("utf-8")
         bound_depth(text)
-        bundle = json.loads(text, object_pairs_hook=pairs, parse_int=integer,
-                            parse_float=unsupported_number, parse_constant=unsupported_number)
+        return json.loads(text, object_pairs_hook=pairs, parse_int=integer,
+                          parse_float=unsupported_number, parse_constant=unsupported_number)
     except (UnicodeDecodeError, json.JSONDecodeError, RecursionError):
         raise EvidenceError("Invalid UTF-8 JSON evidence.") from None
+
+
+def parse(data):
+    bundle = at_stage("json", decode, data)
     validate(bundle)
     return bundle, hashlib.sha256(data).hexdigest()
 
 
-def validate(bundle):
+def validate_root(bundle):
     fields(bundle, {"schema_version", "bundle_id", "analysis_at", "assets",
                     "telemetry", "events"})
     bounded_int(bundle["schema_version"], 1, 1)
     identifier(bundle["bundle_id"])
-    now = bounded_int(bundle["analysis_at"], 0, MAX_TIME - 1)
+    return bounded_int(bundle["analysis_at"], 0, MAX_TIME - 1)
+
+
+def validate_assets(bundle):
     assets = {}
     for asset in rows(bundle["assets"], MAX_ASSETS, 1):
         fields(asset, {"id", "kind"}, {"approved_sha256", "allowed_actions"})
@@ -194,6 +215,10 @@ def validate(bundle):
             require(len(set(normalized)) == len(normalized), "Duplicate tool policy action.")
         assets[aid] = asset
 
+    return assets
+
+
+def validate_telemetry(bundle, assets, now):
     telemetry = {}
     coverage = set()
     for item in rows(bundle["telemetry"], MAX_TELEMETRY):
@@ -210,6 +235,10 @@ def validate(bundle):
             bounded_int(item["observed_at"], 0, now)
         telemetry[tid] = item
 
+    return telemetry
+
+
+def validate_events(bundle, assets, telemetry):
     seen, samples = set(), set()
     for event in rows(bundle["events"], MAX_EVENTS):
         fields(event, {"id", "asset_id", "telemetry_id", "kind", "observed_at",
@@ -236,3 +265,12 @@ def validate(bundle):
                 bounded_int(value["count"], 0, 1_000_000)
             else:
                 bounded_int(value["cpu_percent"], 0, 100)
+
+
+def validate(bundle):
+    # Fixed stage order; the first rejected stage cannot be mistaken for a
+    # partial acceptance of the remaining bundle.
+    now = at_stage("bundle", validate_root, bundle)
+    assets = at_stage("assets", validate_assets, bundle)
+    telemetry = at_stage("telemetry", validate_telemetry, bundle, assets, now)
+    at_stage("events", validate_events, bundle, assets, telemetry)
