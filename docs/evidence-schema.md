@@ -433,3 +433,60 @@ counts with the existing analyzer, including declared-empty/missing policy,
 stale evidence, newer match plus older mismatch, deterministic tie handling,
 malformed input, no observation, omitted source, maximum row/event counts,
 and absence of raw reference values.
+
+
+## Maintained synthetic acceptance matrix
+
+The [property regression suite](../tests/test_properties.py) preserves bounded
+input and comparison invariants within the normal CI unit job. It is a finite
+table of benign synthetic recipes, not an unbounded fuzzer, host scanner,
+or simulation of attacks. It exercises independent known expectations and
+the existing synthetic generator's separately specified ground truth. Run:
+
+```sh
+python3 -B -m unittest discover -s tests -p test_properties.py -v
+```
+
+The fixed seeds are `0, 1, 2, 3, 7, 17, 53, 127, 255, 1023, 65535, 4294967295`.
+Each ordinary fixture uses 1–2 groups and 2–4 windows, derived from its seed.
+A failure identifies the seed, synthetic case label and expected stage or
+representation. Only temporary synthetic files are opened. No generated
+evidence, receipt or comparison output is committed or uploaded.
+
+| Acceptance category | Current finite coverage | Required result |
+|---|---|---|
+| Schema and rejected intake | 12 seeds × 50 explicit invalid edit recipes (600 subcases) | Exact stage rejection by the parser, identical stage at file intake, sanitized fixed receipt with no fingerprint or counts |
+| Raw JSON and resource profile | 15 fixed raw JSON profile cases plus explicit byte, integer, time, field and depth boundaries | Correct rejection stage; exact 524,288-byte input accepted, one byte over rejected, empty input rejected; valid time endpoints distinguished |
+| Asset, source and event row limits | Separate largest generated fixture; 128 asset boundary, 512 telemetry-row cap exercised directly, valid 2,000 event boundary | Exactly capped valid input accepted; over-limit rows fail; no claim 512 telemetry rows can be valid with only three expected signals per asset |
+| Legal representations | 36 representations (12 × 3) | Accepted receipt digest matches bytes; analyzer, quality and explanation records unchanged apart from exact input fingerprint across reordering/spacing; generated original meets its independent oracle |
+| Compatible comparisons | 84 pairs (12 × 7) | Identical/baseline reordering, count edits, removal, source-state change, event-label change and declared action-order invariance; exact aggregate row/coverage/finding comparisons |
+| Incompatible declared scopes | 60 pairs (12 × 5) | Bundle ID, reference time, asset scope, removed digest and omitted-versus-empty policy reject with no partial comparison |
+| Actual CLI boundary | 10 representative processes (five validation stages × validate and compare) | Exit 1, no stdout, correct fixed stage and redacted stderr; no raw values, paths or trust claim |
+
+The compatibility oracle independently matches complete typed rows using
+recursive type equality (not Python's implicit bool/integer/float equality),
+and compares existing analyzer findings by exact record matching and removal,
+preserving multiplicity. Separate row count/identity, event outcome and
+report equivalence checks prevent same-count but altered-record regressions.
+These tests deliberately assert the v1 resource caps; changing a limit
+requires a reviewed schema/version and test update, not silently weakening
+the test. The matrix caps serialized intake receipts to under 2,048 bytes
+and comparisons to under 6,000 bytes using synthetic outputs; this is a
+regression budget for tested shapes, not an authenticated coverage guarantee
+or production resource SLA.
+
+The counts above denote subcases inside six test methods, not additional
+unittest methods or real attacks. The previous unit, actual CLI, static
+source, secret scanning, CodeQL, and bounded benchmark jobs remain
+unchanged. Do not add real client/host evidence, model inputs, executable
+content, network targets or credentials to expand a failing recipe. Preserve
+the minimal inert reproduction and review the cause before modifying the
+parser or limits. A passing seed set is not exhaustive: additional
+well-scoped tests can be added as reviewed acceptance cases.
+
+Design sources: [RFC 8259 §§4, 9, 12 (Dec 2017)](https://www.rfc-editor.org/rfc/rfc8259.html)
+describes duplicate key interoperability, parser limits and safe interpretation;
+[NIST SP 800-218 SSDF v1.1, PW.8.1 and PW.8.2 (Feb 2022)](https://csrc.nist.gov/pubs/sp/800/218/final)
+recommends scoped, repeatable executable-code testing and documenting findings.
+The matrix applies these principles to this offline parser; neither source
+implies certification or validation against operational attacks.
