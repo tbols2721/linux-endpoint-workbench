@@ -165,7 +165,7 @@ labels, timestamps or paths. Fingerprints and aggregate counts may still link
 copies or disclose record volumes; retain them privately.
 
 These equality rules operate only on validated v1 data. Object key order and
-JSON formatting are irrelevant to typed equality; approved declaration list
+JSON formatting are irrelevant to typed equality; asset declaration list
 order, telemetry/event collection order and action-list order are explicitly
 nonsemantic in this schema. Serialization to sorted JSON for internal exact
 record comparisons is **not** an implementation of RFC 8785 JCS, which
@@ -215,7 +215,6 @@ and the NIST AI 600-1 source-verification guidance discussed above still
 apply. These design references do not imply certification, verified
 provenance, or operational detection performance.
 
-## Bundle
 ## Bundle
 
 Required root object fields:
