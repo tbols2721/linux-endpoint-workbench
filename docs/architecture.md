@@ -69,6 +69,12 @@ See [ADR 0001](adr/0001-offline-first-privilege-separation.md), [ADR 0002](adr/0
 
 A staged first-party design is preferable to mandatory live eBPF. Existing sources provide bounded evidence at lower privilege but cannot reconstruct all events. A later native adapter may improve coverage of short-lived changes; supported event types must be independently tested. Kernel tracepoints and BTF relocation do not guarantee the same hook semantics, fields or features on every kernel.
 
+### Source-specific normalization and resource safety
+
+- **Procfs access and numeric values.** The kernel returns zero for fields marked [PT] in proc PID stat when its ptrace access check denies them. The adapter must explicitly omit sensitive/unneeded fields and must not interpret a [PT] zero as a measured zero. When an approved field cannot be verified, return unavailable/unknown with field-level provenance. Distinguish actual counter zero, inaccessible field, missing process and unsupported counter. Do not broaden access to resolve ambiguity.
+- **Journal field values.** Journal JSON permits repeated native fields, represented as arrays. Binary/non-UTF-8 values are represented as arrays of unsigned bytes; oversized fields can appear as null. A future adapter validates only approved singleton typed fields, preserving field-quality/partial status for arrays, null or invalid values; never pick the first/last item, decode binary as text, or treat missing values as valid defaults. Reject duplicate JSON object keys as malformed input, independently of valid repeated journal fields encoded as arrays. Avoid unrestricted oversized field output. See [journal JSON representation][journalctl].
+- **File notifications.** Any future fanotify adapter uses notification-only capability; never request permission events or access-decision modes. The kernel can supply file descriptors with a notification. Close each received descriptor promptly on every handling/error path without reading, passing to analytics, or reopening the object. If identity-only events are available, do not open the paths to reconstruct contents. Track overflow and close the notification-group handle on stop. An event is evidence of a notification, not verified file contents.
+
 ### Coverage is a first-class record
 
 For each future expanded source/window, capture requested and observed scope, source version, availability, sampling policy, interval, and loss or why loss could not be measured. Useful outcomes include available, partial, missing, unsupported, denied, timed out, invalid and unknown (the exact encoding is defined by the schema). A successful read is not synonymous with complete coverage.
@@ -84,6 +90,8 @@ A numeric Linux PID is transient within a PID namespace, not a durable identity.
 - If two sources cannot establish the same boot/namespace/process instance, maintain an unresolved relationship. Do not guess.
 - Record occurrence time (declared clock and unit), receipt time and uncertainty. Use a monotonic clock within a declared boot/session for durations; UTC is for display and qualified correlation. Wall clock can jump. A reboot or generation change starts a new clock/sequence domain. Do not sort across boots by unqualified monotonic value.
 - Do not persist raw boot IDs, hostnames, hardware identifiers or external account IDs by default. Use random opaque capture IDs and a scoped local mapping where necessary. Cross-session re-identification requires a separate policy decision.
+
+For performance comparisons, use explicit units and scope: proc CPU ticks converted with the recorded frequency; RSS page counts converted with actual page size if this source is used (still estimates); cgroup CPU usage in microseconds, memory in bytes, I/O counters in bytes per device where provided. Derive deltas only for the same process/cgroup instance with nondecreasing counters over a measured positive elapsed interval. CPU utilization expressed as percent of one logical CPU can exceed 100% for multithreaded/cgroup workloads. Do not mix one-CPU normalization with percent of machine capacity; label the denominator. Pressure is a stall measurement rather than individual attribution. Missing access or unsupported counters remain null/unknown, never zero-filled.
 
 Linux details: [proc PID stat][pid-stat], [procfs][proc], [pidfd][pidfd], [journal metadata and addressing][journal-fields]. Planned offline v1 uses pseudonymous fixture asset IDs and normalized UTC observations; it does not infer real process identity.
 
@@ -119,7 +127,7 @@ No privileged process is part of the offline implementation. In a future authori
 
 ## 8. Acceptance gates and budgets
 
-These are design targets, not measured guarantees. The normative schema determines the first implementation's exact limits; never enlarge them based on an untrusted bundle.
+These are design targets, not measured guarantees. The normative schema determines exact byte, record, nesting and field limits; never enlarge them based on an untrusted bundle. Bytes means octets; KiB and MiB mean 1,024 and 1,048,576 bytes. Report absolute process peak resident set size (RSS), not incremental allocation. Times are wall-clock seconds measured with a monotonic elapsed clock; record the environment, architecture and workload. The assurance track owns benchmark protocol and acceptance targets (AS-M04/05); this document adopts those rather than introducing a conflicting threshold.
 
 | Concern | Proposed acceptance gate |
 | --- | --- |
@@ -128,14 +136,14 @@ These are design targets, not measured guarantees. The normative schema determin
 | Loss | Future stream fixtures: inject known gaps and duplicate rows, require explicit partial/unknown coverage and no duplicate finding. Upstream unavailable counters stay unknown. |
 | Privacy | Forbidden synthetic data must not appear in normal report, export or errors outside the approved surface. Preserve references and typed diagnostic codes, not payload. |
 | Local storage | Future quota and interrupted-write fixtures: existing valid evidence remains readable; no extra file created by untrusted input; no network transfer. |
-| Performance | Benchmark maximum admitted synthetic fixture with runtime and hardware recorded. Initial review target: within 5 s and under 128 MiB peak additional memory on a declared test system; report measured results, not this estimate as a test. Future live VM: calibrated saturation with no unreported drops, bounded memory and measured CPU/stop latency. |
+| Performance | Follow assurance AS-M04/05: proposed 20 measured repetitions (separate warm-up and cold runs) on declared reference Linux x86-64 CPU; input up to 10,000 small records and 10 MiB or stricter schema limits, nearest-rank p95 elapsed wall time at most 5 s, absolute peak RSS at most 256 MiB, output at most 10 MiB and bounded over-cap rejection. Record durations, RSS, architecture/runtime, actual enforced schema caps and results; do not claim these targets are measured. Future live VM budgets are separately set and reviewed under AS-M09: calibrated load, exact loss denominator, CPU/RSS/disk and latency/stop measurements. |
 | Portability | Same synthetic report semantics on x86-64 and ARM64. Missing/denied/unsupported fixture sources remain structured unknown. Any later real hardware or VM claim requires tests on that system. |
 
 ## 9. Phased roadmap
 
 | Milestone | Deliverable | Exit gate |
 | --- | --- | --- |
-| M0 (now) | Versioned evidence schema, synthetic bundles, bounded parser, deterministic findings and CLI report | Independent review and synthetic acceptance tests; no live sources. |
+| M0 (offline baseline) | Versioned evidence schema, synthetic bundles, bounded parser, deterministic findings and CLI report | Independent review and synthetic acceptance tests; no live sources. |
 | M1 | Benign fixture adapters for process identity, service/timing, audit-like and workload metadata | Document source semantics; verify loss/identity/coverage behavior. |
 | M2 (separate approval) | First minimal unprivileged local reader in isolated authorized VM; explicit capture scope, no automatic start, finite stop conditions | Review data inventory, resources, permissions, privacy and source provenance. Record exact platform and unknowns. |
 | M3 (separate approval) | Optional native notification/event collector and privilege-separated local transport | Threat and capability review, synthetic overload/loss, isolated VM integration and confinement checks, support matrix; no enforcement. |
@@ -152,6 +160,7 @@ Official Linux kernel documentation, upstream tooling and systemd manuals review
 [pidfd]: https://man7.org/linux/man-pages/man2/pidfd_open.2.html
 [cgroup]: https://docs.kernel.org/admin-guide/cgroup-v2.html
 [journal-fields]: https://www.freedesktop.org/software/systemd/man/latest/systemd.journal-fields.html
+[journalctl]: https://www.freedesktop.org/software/systemd/man/latest/journalctl.html
 [journald]: https://www.freedesktop.org/software/systemd/man/latest/journald.conf.html
 [audit]: https://github.com/linux-audit/audit-userspace
 [audit-status]: https://github.com/linux-audit/audit-userspace/blob/master/docs/auditctl.8

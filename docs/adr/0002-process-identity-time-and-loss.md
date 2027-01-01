@@ -19,7 +19,7 @@ Every stream declares generation and local order. Preserve occurrence/receipt ti
 
 - Identity and coverage metadata consumes space but supports precise, reviewable conclusions.
 - Unresolved relationships are expected and must remain visible.
-- Future synthetic tests: PID reuse, namespace collision, exec vs process identity, reboot, clock change, source restart, late/duplicate/missing records. Require known adapter sequence gaps to be marked and unavailable upstream loss to remain unknown.
+- Future synthetic tests: PID reuse, namespace collision, exec vs process identity, reboot, clock change, source restart, late/duplicate/missing records, permission-filtered [PT] zero, counter reset and mismatched unit conversion. Require known adapter sequence gaps to be marked and unavailable upstream loss to remain unknown.
 - Minimize source cursors/raw identities before export; an opaque reference does not establish authenticity.
 
 Primary references: [procfs](https://docs.kernel.org/filesystems/proc.html), [PID stat](https://man7.org/linux/man-pages/man5/proc_pid_stat.5.html), [pidfd](https://man7.org/linux/man-pages/man2/pidfd_open.2.html), [journal fields](https://www.freedesktop.org/software/systemd/man/latest/systemd.journal-fields.html), [BPF ring buffer](https://docs.kernel.org/bpf/ringbuf.html). Reviewed 2027-01-01 UTC.
