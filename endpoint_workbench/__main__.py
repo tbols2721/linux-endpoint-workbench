@@ -6,6 +6,7 @@ import sys
 from .analysis import analyze, markdown
 from .evidence import EvidenceError, parse, read_file
 from .quality import quality, markdown as quality_markdown
+from .explanation import explain, markdown as explanation_markdown
 
 
 class SafeParser(argparse.ArgumentParser):
@@ -17,14 +18,18 @@ class SafeParser(argparse.ArgumentParser):
 def main(argv=None):
     parser = SafeParser(prog="python3 -m endpoint_workbench",
                         description="Offline supplied-evidence analysis; no live collection.")
-    parser.add_argument("command", choices=["analyze", "quality"])
+    parser.add_argument("command", choices=["analyze", "quality", "explain"])
     parser.add_argument("--input", required=True, help="explicit local JSON file")
     parser.add_argument("--format", choices=["json", "markdown"], default="json")
     args = parser.parse_args(argv)
     try:
         bundle, digest = parse(read_file(args.input))
-        report, render = ((analyze(bundle, digest), markdown) if args.command == "analyze"
-                          else (quality(bundle, digest), quality_markdown))
+        operation, render = {
+            "analyze": (analyze, markdown),
+            "quality": (quality, quality_markdown),
+            "explain": (explain, explanation_markdown),
+        }[args.command]
+        report = operation(bundle, digest)
         print(json.dumps(report, indent=2, sort_keys=True, ensure_ascii=True)
               if args.format == "json" else render(report))
     except EvidenceError as exc:

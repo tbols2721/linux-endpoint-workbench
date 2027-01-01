@@ -23,6 +23,7 @@ connection required. Run against the included synthetic fixture:
 python3 -B -m endpoint_workbench analyze --input fixtures/synthetic.json --format json
 python3 -B -m endpoint_workbench analyze --input fixtures/synthetic.json --format markdown
 python3 -B -m endpoint_workbench quality --input fixtures/synthetic.json --format markdown
+python3 -B -m endpoint_workbench explain --input fixtures/synthetic.json --format markdown
 python3 -B -m unittest discover -s tests -v
 ```
 
@@ -43,6 +44,17 @@ No original event payload, baseline or tool-policy value appears in this view.
 Reports include supplied IDs, timestamps and the input fingerprint; pseudonymize
 inputs and treat the output as potentially sensitive.
 See [evidence-quality report semantics](docs/evidence-schema.md#evidence-quality-view-v1).
+
+The separate `explain` command makes scoped consistency visible alongside
+mismatch observations. It counts matching, mismatching and unevaluated supplied
+digest observations or tool-request labels for each applicable asset. Source
+availability and latest observation recency remain separate. It exposes
+missing references, missing observations and event-driven silence without
+calling them healthy or treating a matching label as authorization. At most
+one latest representative event ID per outcome is retained; there is no raw
+digest, policy or action value in the view. A different source fingerprint
+does not establish a changed rule result. See [comparison explanation
+semantics](docs/evidence-schema.md#comparison-explanation-view-v1).
 
 ## Synthetic stress benchmark
 
