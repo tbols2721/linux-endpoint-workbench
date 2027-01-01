@@ -209,3 +209,55 @@ The CLI and source-boundary static checks use only the Python standard library.
 Read-only CI uses pinned checkout/CodeQL actions and a checksum-pinned redacted
 Gitleaks scan; these are supplementary gates, not evidence of real detection
 accuracy, availability, assurance certification or prevention.
+
+
+## Comparison explanation view v1
+
+The optional `explain` command uses the same validated evidence v1 bundle and
+fixed freshness threshold as `analyze` and `quality`. It introduces neither new
+input fields nor new security findings. Existing analysis and quality report
+contracts remain unchanged. The separate JSON report uses
+`explanation_report_version: 1`, `evidence_schema_version: 1`, the exact-byte
+input SHA-256 fingerprint, supplied bundle ID and time, and
+`assessment: "offline_supplied_comparison_only"`.
+
+There is at most one row per applicable asset (128 rows maximum):
+`integrity` for executable, dependency or model artifact, and
+`tool_request` for an AI-agent asset. Host activity and performance do not
+have a corresponding reference comparison. A row includes the reference
+state, mismatch rule ID, source state and supplied timestamp, observation
+state and latest supplied timestamp, total event count, count per outcome,
+representative events and typed evidence references.
+
+| Field | Meaning |
+| --- | --- |
+| `reference_state` | `declared` if digest or allowed-actions list is present; `missing` otherwise. An empty policy is declared, not missing. |
+| `comparison_state` | `reference_missing` takes precedence; otherwise `source_unavailable` if no observations and the source is unavailable/unreported, `no_observation_supplied` if no observations and source is available/stale, or `compared_supplied_observations` if observations exist. |
+| `source_state`, `observation_state` | Independent availability/recency states consistent with the quality view; never a health verdict. |
+| `outcome_counts.matching` | Supplied digest equals supplied approved digest, or supplied tool label belongs to supplied list. |
+| `outcome_counts.mismatching` | Different supplied digest or outside-list tool label, corresponding to the current analyzer's two mismatch rules. |
+| `outcome_counts.unevaluated` | Supplied observation with missing reference. It is not implicitly matching or mismatching. |
+| `representative_events` | Latest supplied time per outcome and the lexicographically smallest event ID on a tie, or null when no outcome of that type exists. |
+
+The three outcome counts sum to the row's observation count. A row with no
+observations has zero counts, not an affirmative comparison or a claim that
+no action occurred. A newer matching observation does not erase a historical
+mismatch. A stale observation can be compared within its supplied time
+context, but does not establish present integrity or authorization.
+
+There are at most five typed evidence references per row: asset, source when
+declared and at most one representative event per outcome. Counts cover all
+supplied events; representative IDs are not an exhaustive review list. The
+report intentionally omits raw digests, tool-action labels and reference
+values. The evidence fingerprint is the digest of the input bytes, not a
+digest of a model or a signature. IDs and timestamps remain supplied data:
+use pseudonyms and treat output as potentially sensitive.
+
+This is a deterministic explanation of equality/list membership and missing
+inputs, not a trusted manifest or policy-decision verifier. It does not
+establish action-time authorization, execution, enforcement, actual artifact
+provenance, compromise or prevention. The synthetic tests compare outcome
+counts with the existing analyzer, including declared-empty/missing policy,
+stale evidence, newer match plus older mismatch, deterministic tie handling,
+malformed input, no observation, omitted source, maximum row/event counts,
+and absence of raw reference values.
