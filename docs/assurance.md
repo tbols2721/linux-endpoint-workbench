@@ -148,14 +148,21 @@ derived from that guidance, not a declaration of conformity.
   substitution, floating release refs or unreviewed third-party installer.
 - Generate an SBOM for each released artifact, recording known runtime and build
   dependencies and uncovered areas. Include package identities, exact versions,
-  relationships, hashes where available, producer and generation tool/version.
+  relationships, hashes where available, producer, license metadata, timestamp
+  and generation tool/version/context. Use an interoperable versioned format
+  such as SPDX 3.0.1 where the chosen toolchain supports it.
   Compare against the resolved graph and the actual artifact, not a hand-written
   inventory alone. Distinguish SBOM accuracy from vulnerability status.
 - Build from a reviewed exact commit with known toolchain and dependencies in an
   isolated environment. Document unresolved inputs (runner OS, native system
   dependencies, compiler or platform details). Generate build provenance tied to
   source commit and artifact digest. Do not use a PR-supplied script with
-  publishing privileges.
+  publishing privileges. Following SLSA v1.2 verification guidance, a later
+  consumer-facing verifier must match the actual artifact digest, authenticated
+  provenance, preconfigured trusted builder identity, canonical repository,
+  approved build type and parameters. Unknown parameters require review; an
+  attestation from an untrusted platform does not establish authenticity. No SLSA
+  level is claimed by this research.
 - Measure reproducibility by independent repeated builds with the same declared
   inputs and artifact hash comparison. If not byte reproducible, record the
   difference and volatile metadata; do not call the artifact reproducible.
@@ -262,6 +269,8 @@ or evidence of compliance. Version status checked 2027-01-01.
 | [CISA and partners, Secure by Design Software (2023-10)](https://www.cisa.gov/sites/default/files/2023-10/Shifting-the-Balance-of-Cybersecurity-Risk-Principles-and-Approaches-for-Secure-by-Design-Software.pdf) | Secure defaults, product responsibility, transparent limitations, leadership and memory-safe design. |
 | [NSA/CISA/ODNI ESF, Securing the Software Supply Chain: Recommended Practices for Developers](https://www.cisa.gov/sites/default/files/2023-12/ESF_SECURING_THE_SOFTWARE_SUPPLY_CHAIN_DEVELOPERS.pdf) | Review build and signing boundaries, protect source, tools and third-party dependencies. |
 | [NSA, Recommendations for SBOM Management (2023-12)](https://media.defense.gov/2023/Dec/14/2003359097/-1/-1/0/CSI-SCRM-SBOM-MANAGEMENT.PDF) | SBOM generation, provenance, maintenance and correlation; do not equate inventory with security. |
+| [SLSA v1.2, approved build provenance and verification](https://slsa.dev/spec/v1.2/verifying-artifacts) | Verify artifact digest, provenance signature, trusted builder and build expectations. Do not assert a SLSA assurance level without assessment. |
+| [SPDX 3.0.1 specification](https://spdx.dev/wp-content/uploads/sites/31/2024/12/SPDX-3.0.1-1.pdf) | Interoperable component inventory format, relationships, license and provenance metadata. Format choice is not evidence of inventory completeness. |
 | [NSA and partners, Shared Vision of SBOM for Cybersecurity (2025-09)](https://media.defense.gov/2025/Sep/03/2003791481/-1/-1/0/JOINT-GUIDANCE-A-SHARED-VISION-OF-SOFTWARE-BILL-OF-MATERIALS-FOR-CYBERSECURITY.PDF) | Supplier/customer component transparency and lifecycle asset stewardship. |
 | [UK NCSC with CISA and international partners, Guidelines for secure AI system development (2023-11-27)](https://www.ncsc.gov.uk/collection/guidelines-secure-ai-system-development) | Separate secure design, development, deployment, operations; evaluate model, prompt, data and tool changes. |
 | [NSA public announcement, Deploying AI Systems Securely (2024)](https://www.nsa.gov/serve-from-netstorage/Press-Room/Press-Releases-Statements/Press-Release-View/Article/3741371/nsa-publishes-guidance-for-strengthening-ai-system-security/index.html) | AI infrastructure protection and integrity as distinct from AI-assisted hostile activity. Guidance informs research only; no claim of agency use. |
