@@ -1,7 +1,7 @@
 # Pipeline runbook
 
 **Repository:** linux-endpoint-workbench  
-**Scope:** Current default branch `main`; workflow baseline verified at `3789bd83f6aecbc40b330747f14eb523d87bd776` on 2027-01-01. The validation-only CLI below is covered by the existing test suite; workflow gates are unchanged. Workflow files are the executable authority. This document explains their operation; it does not change their behavior or grant permission to run releases.
+**Scope:** Current default branch `main`; workflow baseline verified at `fac77b3e62a37b3f7b9f012d3bda09a61720d07b` on 2027-01-01. The validation and snapshot-comparison CLI commands below are covered by the existing test suite; workflow gates are unchanged. Workflow files are the executable authority. This document explains their operation; it does not change their behavior or grant permission to run releases.
 
 ## Architecture and defensive scope
 
@@ -26,6 +26,7 @@ All external Actions in these workflow definitions use full commit SHA pins. Che
 ```sh
 python3 -B -m unittest discover -s tests -v
 python3 -B -m endpoint_workbench validate --input fixtures/synthetic.json --format json
+python3 -B -m endpoint_workbench compare --reference fixtures/synthetic.json --input fixtures/synthetic.json --format json
 python3 -B -m endpoint_workbench analyze --input fixtures/synthetic.json --format json
 python3 -B -m endpoint_workbench quality --input fixtures/synthetic.json --format markdown
 python3 -B -m endpoint_workbench explain --input fixtures/synthetic.json --format markdown
@@ -33,7 +34,7 @@ python3 -B -m tools.synthetic_benchmark --seed 17 --groups 8 --windows 30 --iter
 python3 -B tools/offline_checks.py static endpoint_workbench
 ```
 
-Use only checked-in synthetic input. The unit suite invokes the validation-only CLI on accepted and rejected synthetic inputs, verifies exact fingerprints and redacted stage output, and confirms that schema conformance does not authenticate or authorize an input. CI stores its synthetic report with restrictive umask in temporary space and runs the specified benchmark (not a host benchmark). Run the scanner and CodeQL exactly as defined in the linked workflow. Python standard library only; no third-party runtime dependency lock to audit. Tool or operating-system advisories are a separate concern. No privileged install, root script, live machine collection, network test, model test, exploit or malware execution is authorized.
+Use only checked-in synthetic input. The unit suite invokes the validation-only CLI on accepted and rejected synthetic inputs, verifies exact fingerprints and redacted stage output, and confirms that schema conformance does not authenticate or authorize an input. The comparison suite checks same-scope byte/typed/analyzer equality, exact aggregate differences, malformed inputs and incompatible scope, without host or network data. CI stores its synthetic report with restrictive umask in temporary space and runs the specified benchmark (not a host benchmark). Run the scanner and CodeQL exactly as defined in the linked workflow. Python standard library only; no third-party runtime dependency lock to audit. Tool or operating-system advisories are a separate concern. No privileged install, root script, live machine collection, network test, model test, exploit or malware execution is authorized.
 
 ## Build, releases and secrets
 
