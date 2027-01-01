@@ -12,6 +12,3 @@ The initial release boundary is offline analysis with synthetic data. Future liv
 4. Offline MVP: typed evidence schema, bounded validated synthetic bundle, deterministic correlation and local report, tests for malformed, missing, partial and denied data. No live host collection or operational threat claims.
 
 Each track records source citations, decisions, alternatives, confidence and unresolved issues. Refine after independent reviews. Publish only public-safe documents and synthetic artifacts. Stop the first 24-hour pass with a reviewed architecture, prioritized implementation backlog, exact repository status and verified tests, not a claim of complete production security.
-
-## Origin
-Inspired by the publicly announced Swiftfender diagnostic workbench, but an independent clean-room Linux design rather than a port or reuse of unavailable code: https://github.com/SwiftOnSecurity/Swiftfender.
