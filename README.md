@@ -12,4 +12,4 @@ This is **an early-stage research and engineering project**, not a released anti
 - Protect endpoint and AI workloads with least privilege, local-first data minimization, integrity and reproducibility. Begin with benign synthetic fixtures and offline analysis.
 - Never infer operational security effectiveness from a passing synthetic test.
 
-Read the [project charter and 24-hour research plan](docs/charter.md). Code, design notes, architecture decisions, threat models and tests will be reviewed in small pull requests. No secrets or real endpoint data belong in this public repository.
+Code, design notes, architecture decisions, threat models and tests will be reviewed in small pull requests. No secrets or real endpoint data belong in this public repository.
