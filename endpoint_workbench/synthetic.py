@@ -39,7 +39,7 @@ def integer(value):
 
 
 def encode(value):
-    return (json.dumps(value, ensure_ascii=True, sort_keys=True, separators=(",", ":")) + "\n").encode()
+    return (json.dumps(value, ensure_ascii=True, sort_keys=True, separators=(",", ":"), allow_nan=False) + "\n").encode()
 
 
 def digest(text):
@@ -249,27 +249,52 @@ def generate(seed=17, groups=1, windows=3):
 
 
 def verify_report(report, truth):
-    """Check evidence coverage and reported findings against specified ground truth."""
-    if (report.get("report_version") != 1 or report.get("evidence_schema_version") != 1 or
-        any(report.get(field) != truth[field] for field in
+    """Check exact JSON types and semantics, not Python's numeric equality."""
+    try:
+        return _verify_report(report, truth)
+    except (KeyError, TypeError, ValueError, OverflowError, RecursionError):
+        # Never echo malformed report values; SyntheticError is also a ValueError.
+        raise SyntheticError("Synthetic report ground-truth verification failed.") from None
+
+
+def _verify_report(report, truth):
+    report_fields = {"report_version", "evidence_schema_version", "bundle_id",
+                     "input_sha256", "analysis_at", "assessment", "summary",
+                     "coverage", "findings", "limitations"}
+    if type(report) is not dict or report.keys() != report_fields:
+        raise SyntheticError("Synthetic report field shape mismatch.")
+    # Canonical byte comparison distinguishes true, false, 0, 1, 1.0;
+    # allow_nan=False rejects invalid JSON numeric values everywhere.
+    encode(report)
+    if (type(report["report_version"]) is not int or report["report_version"] != 1 or
+        type(report["evidence_schema_version"]) is not int or report["evidence_schema_version"] != 1 or
+        any(encode(report[field]) != encode(truth[field]) for field in
             ("bundle_id", "input_sha256", "analysis_at", "assessment", "summary", "coverage"))):
         raise SyntheticError("Synthetic report metadata, coverage or summary mismatch.")
-    if report["findings"] != sorted(report["findings"], key=lambda item:
-            (item["asset_id"], item["rule_id"], item["finding_id"])):
-        raise SyntheticError("Synthetic finding order mismatch.")
+    if type(report["findings"]) is not list:
+        raise SyntheticError("Synthetic finding list malformed.")
+    projected_fields = ("rule_id", "category", "asset_id", "signal", "evidence_refs",
+                        "observed_at", "measurements")
+    fields = set(projected_fields) | {"finding_id", "detail", "confidence_scope"}
     projections = []
     for item in report["findings"]:
-        if item.get("confidence_scope") != "supplied_evidence_only":
-            raise SyntheticError("Synthetic finding confidence scope mismatch.")
+        if (type(item) is not dict or item.keys() != fields or
+            item["confidence_scope"] != "supplied_evidence_only" or
+            type(item["detail"]) is not str or not item["detail"]):
+            raise SyntheticError("Synthetic finding shape or scope mismatch.")
         value = {key: val for key, val in item.items() if key != "finding_id"}
-        identity = hashlib.sha256(json.dumps(value, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+        identity = hashlib.sha256(json.dumps(value, sort_keys=True, separators=(",", ":"),
+                                           allow_nan=False).encode()).hexdigest()
         if item["finding_id"] != identity:
             raise SyntheticError("Synthetic finding identity mismatch.")
-        projections.append({key: item[key] for key in (
-            "rule_id", "category", "asset_id", "signal", "evidence_refs", "observed_at", "measurements")})
-    if sorted(projections, key=encode) != truth["findings"]:
+        projections.append({key: item[key] for key in projected_fields})
+    if encode(report["findings"]) != encode(sorted(report["findings"], key=lambda item:
+            (item["asset_id"], item["rule_id"], item["finding_id"]))):
+        raise SyntheticError("Synthetic finding order mismatch.")
+    if encode(sorted(projections, key=encode)) != encode(truth["findings"]):
         raise SyntheticError("Synthetic finding evidence, time or measurement mismatch.")
-    if not report.get("limitations"):
+    if (type(report["limitations"]) is not list or not report["limitations"] or
+        any(type(item) is not str or not item for item in report["limitations"])):
         raise SyntheticError("Synthetic report limitations missing.")
     return True
 

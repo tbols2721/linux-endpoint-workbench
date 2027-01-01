@@ -74,7 +74,9 @@ The expected result is specified as recipes construct the evidence, not by
 calling the analyzer. Verification compares exact report metadata, input hash,
 coverage and counts, category summary, finding rules, asset/signal, complete
 sorted evidence references, observation time, measurements and finding order.
-It recalculates each report's finding ID over its canonical fields and checks
+Canonical JSON byte comparisons distinguish booleans, integers and floats;
+nonfinite JSON numbers and unexpected report/finding fields reject. It
+recalculates each report's finding ID over its canonical fields and checks
 its scope. Prose is not an independent text-comparison oracle, and
 ground-truth agreement only establishes these synthetic rule semantics. Each
 run checks the complete report digest for determinism across warmup and

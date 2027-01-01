@@ -2,6 +2,7 @@
 import copy
 import hashlib
 import json
+import math
 from pathlib import Path
 import subprocess
 import sys
@@ -88,6 +89,48 @@ class GeneratorTests(unittest.TestCase):
         report["findings"].reverse()
         with self.assertRaises(SyntheticError):
             verify_report(report, truth)
+
+    def test_oracle_rejects_bool_float_nonfinite_and_unknown_fields(self):
+        data, truth = generate(17, 1, 1)
+        baseline = analyze(*parse(data))
+        for field, value in (("report_version", True), ("evidence_schema_version", 1.0),
+                             ("analysis_at", float(baseline["analysis_at"])),
+                             ("limitations", [float("nan")]), ("extra", "unexpected")):
+            report = copy.deepcopy(baseline)
+            report[field] = value
+            with self.subTest(field=field), self.assertRaises(SyntheticError):
+                verify_report(report, truth)
+
+        for value in (False, 0.0, True, 1.0, float("inf")):
+            report = copy.deepcopy(baseline)
+            target = (next(row for row in report["coverage"] if row["event_count"] == int(value))
+                      if math.isfinite(value) else report["coverage"][0])
+            target["event_count"] = value
+            with self.subTest(coverage=value), self.assertRaises(SyntheticError):
+                verify_report(report, truth)
+        for value in (True, 1.0, float("nan")):
+            report = copy.deepcopy(baseline)
+            report["summary"]["correlation"] = value
+            with self.subTest(summary=value), self.assertRaises(SyntheticError):
+                verify_report(report, truth)
+
+        for value in (100.0, float("inf"), float("nan"), True):
+            report = copy.deepcopy(baseline)
+            item = next(f for f in report["findings"] if f["rule_id"] == "activity_cpu_coincidence")
+            item["measurements"]["activity_count"] = value
+            # Even a recomputed self-consistent ID must not defeat the oracle.
+            fields = {key: val for key, val in item.items() if key != "finding_id"}
+            item["finding_id"] = hashlib.sha256(json.dumps(fields, sort_keys=True,
+                    separators=(",", ":")).encode()).hexdigest()
+            report["findings"].sort(key=lambda f: (f["asset_id"], f["rule_id"], f["finding_id"]))
+            with self.subTest(measurement=value), self.assertRaises(SyntheticError):
+                verify_report(report, truth)
+
+        report = copy.deepcopy(baseline)
+        report["findings"][0]["extra"] = "unexpected"
+        with self.assertRaises(SyntheticError):
+            verify_report(report, truth)
+
 
     def test_rejects_bounds_without_generation(self):
         for args in ({"seed":True}, {"seed":-1}, {"seed":4294967296},
