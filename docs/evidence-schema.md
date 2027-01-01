@@ -179,10 +179,14 @@ Each expected signal has a row, in stable asset ID/signal order:
 
 The view has at most 384 rows and three evidence references per row,
 regardless of how many events share a timestamp. It performs one bounded
-pass through the supplied events and does not copy event payloads, raw
-approved/observed digests, action labels, policies, input paths, or real
-endpoint details. The report is deterministic for identical bytes; if event
-order changes, row semantics are unchanged but the input fingerprint changes.
+pass through the supplied events. It does not copy event payloads, free text,
+raw approved/observed digests, action labels, policies or input paths. The
+report does contain supplied bundle, asset, telemetry and representative event
+IDs, timestamps and the SHA-256 of the exact input bytes. IDs can encode real
+identities if the caller fails to pseudonymize them. Pseudonymize before
+supplying evidence and treat reports as potentially sensitive. The report is
+deterministic for identical bytes; if event order changes, row semantics are
+unchanged but the input fingerprint changes.
 Output remains local stdout only; whole-bundle validation failures yield no
 partial report.
 

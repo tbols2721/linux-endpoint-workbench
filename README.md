@@ -40,6 +40,8 @@ recency of the latest supplied observation. It reports evidence counts,
 nullable timestamps and one reproducible representative event ID per
 asset/signal. Event-driven silence never establishes that no request occurred.
 No original event payload, baseline or tool-policy value appears in this view.
+Reports include supplied IDs, timestamps and the input fingerprint; pseudonymize
+inputs and treat the output as potentially sensitive.
 See [evidence-quality report semantics](docs/evidence-schema.md#evidence-quality-view-v1).
 
 ## Synthetic stress benchmark
