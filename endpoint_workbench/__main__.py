@@ -7,6 +7,7 @@ from .analysis import analyze, markdown
 from .evidence import EvidenceError, parse, read_file
 from .quality import quality, markdown as quality_markdown
 from .explanation import explain, markdown as explanation_markdown
+from .intake import inspect_intake, markdown as intake_markdown
 
 
 class SafeParser(argparse.ArgumentParser):
@@ -18,10 +19,21 @@ class SafeParser(argparse.ArgumentParser):
 def main(argv=None):
     parser = SafeParser(prog="python3 -m endpoint_workbench",
                         description="Offline supplied-evidence analysis; no live collection.")
-    parser.add_argument("command", choices=["analyze", "quality", "explain"])
+    parser.add_argument("command", choices=["analyze", "quality", "explain", "validate"])
     parser.add_argument("--input", required=True, help="explicit local JSON file")
     parser.add_argument("--format", choices=["json", "markdown"], default="json")
     args = parser.parse_args(argv)
+    if args.command == "validate":
+        receipt = inspect_intake(args.input)
+        accepted = receipt["status"] == "accepted"
+        try:
+            print(json.dumps(receipt, indent=2, sort_keys=True, ensure_ascii=True)
+                  if args.format == "json" else intake_markdown(receipt),
+                  file=sys.stdout if accepted else sys.stderr)
+        except OSError:
+            print("Local evidence input/output failed.", file=sys.stderr)
+            return 1
+        return 0 if accepted else 1
     try:
         bundle, digest = parse(read_file(args.input))
         operation, render = {
