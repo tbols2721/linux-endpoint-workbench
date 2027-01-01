@@ -51,6 +51,46 @@ def unique_pairs(items):
     return value
 
 
+NOTIFICATIONS = ("toolExecutionNotifications", "toolConfigurationNotifications")
+LEVELS = {"none", "note", "warning", "error"}
+
+
+def reject_nonfinite(_):
+    raise GateError("Nonfinite SARIF JSON value.")
+
+
+def check_invocations(run):
+    # These are SARIF invocation fields, not run fields. Reject misplaced
+    # metadata rather than accidentally treating a failed analysis as clean.
+    if any(field in run for field in NOTIFICATIONS):
+        raise GateError("Misplaced CodeQL notification metadata.")
+    invocations = run.get("invocations", [])
+    if type(invocations) is not list:
+        raise GateError("Malformed CodeQL invocations.")
+    for invocation in invocations:
+        if type(invocation) is not dict or invocation.get("executionSuccessful") is not True:
+            raise GateError("CodeQL invocation was unsuccessful or malformed.")
+        for field in NOTIFICATIONS:
+            notices = invocation.get(field, [])
+            if type(notices) is not list:
+                raise GateError("Malformed CodeQL notification list.")
+            for notice in notices:
+                if type(notice) is not dict:
+                    raise GateError("Malformed CodeQL notification.")
+                # SARIF defaults an omitted notification level to warning.
+                level = notice.get("level", "warning")
+                if type(level) is not str or level not in LEVELS:
+                    raise GateError("Malformed CodeQL notification level.")
+                if level == "error":
+                    raise GateError("CodeQL reported an error notification.")
+                message = notice.get("message")
+                if type(message) is not dict or not any(
+                    type(message.get(key)) is str and message[key]
+                    for key in ("text", "markdown", "id")
+                ):
+                    raise GateError("Malformed CodeQL notification message.")
+
+
 def codeql_gate(directory):
     files = sorted(directory.rglob("*.sarif"))
     if not 1 <= len(files) <= 8:
@@ -59,16 +99,20 @@ def codeql_gate(directory):
     for file in files:
         if not 0 < file.stat().st_size <= 64 * 1024 * 1024:
             raise GateError("Invalid CodeQL result size.")
-        report = json.loads(file.read_text(encoding="utf-8"), object_pairs_hook=unique_pairs)
-        if report.get("version") != "2.1.0" or not 1 <= len(report["runs"]) <= 16:
+        report = json.loads(file.read_text(encoding="utf-8"), object_pairs_hook=unique_pairs,
+                            parse_constant=reject_nonfinite)
+        if (type(report) is not dict or report.get("version") != "2.1.0"
+                or type(report.get("runs")) is not list or not 1 <= len(report["runs"]) <= 16):
             raise GateError("Invalid CodeQL SARIF envelope.")
         for run in report["runs"]:
-            if run["tool"]["driver"]["name"] != "CodeQL":
+            if type(run) is not dict or type(run.get("tool")) is not dict:
+                raise GateError("Malformed CodeQL run metadata.")
+            driver = run["tool"].get("driver")
+            if type(driver) is not dict or driver.get("name") != "CodeQL":
                 raise GateError("Unexpected SARIF tool.")
-            if type(run["results"]) is not list:
+            if type(run.get("results")) is not list:
                 raise GateError("Missing or malformed CodeQL results.")
-            if any(item.get("executionSuccessful") is not True for item in run.get("invocations", [])):
-                raise GateError("CodeQL invocation was unsuccessful.")
+            check_invocations(run)
             total += len(run["results"])
     if total:
         raise GateError(f"CodeQL returned {total} result(s); independent review required.")

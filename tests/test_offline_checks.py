@@ -44,3 +44,60 @@ class SarifTests(unittest.TestCase):
             file.write_text(json.dumps(fixture))
             with self.assertRaises(GATE.GateError):
                 GATE.codeql_gate(root)
+
+
+    def test_error_notifications_fail_even_with_empty_results(self):
+        for field in GATE.NOTIFICATIONS:
+            with self.subTest(field=field), tempfile.TemporaryDirectory() as temp:
+                root = Path(temp)
+                report = {"version": "2.1.0", "runs": [{
+                    "tool": {"driver": {"name": "CodeQL"}}, "results": [],
+                    "invocations": [{"executionSuccessful": True,
+                                     field: [{"level": "error", "message": {"text": "synthetic"}}]}],
+                }]}
+                (root / "python.sarif").write_text(json.dumps(report))
+                with self.assertRaisesRegex(GATE.GateError, "error notification"):
+                    GATE.codeql_gate(root)
+
+    def test_malformed_notification_metadata_fails_closed(self):
+        invalid_notices = [None, {}, "notice", [None], [{"level": 1}],
+                           [{"level": "unknown"}],
+                           [{"level": "warning", "message": "invalid"}]]
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            file = root / "python.sarif"
+            run = {"tool": {"driver": {"name": "CodeQL"}}, "results": []}
+            fixture = {"version": "2.1.0", "runs": [run]}
+            for field in GATE.NOTIFICATIONS:
+                for notices in invalid_notices:
+                    with self.subTest(field=field, notices=notices):
+                        run["invocations"] = [{"executionSuccessful": True, field: notices}]
+                        file.write_text(json.dumps(fixture))
+                        with self.assertRaises(GATE.GateError):
+                            GATE.codeql_gate(root)
+                run["invocations"] = [{"executionSuccessful": True, field: [
+                    {"level": "warning", "message": {"text": "synthetic warning"}},
+                    {"message": {"text": "synthetic default warning"}},
+                ]}]
+                file.write_text(json.dumps(fixture))
+                self.assertEqual(GATE.codeql_gate(root), 1)
+            for bad in (None, {}, [None], [{}], [{"executionSuccessful": 1}]):
+                run["invocations"] = bad
+                file.write_text(json.dumps(fixture))
+                with self.assertRaises(GATE.GateError):
+                    GATE.codeql_gate(root)
+            run.pop("invocations")
+            run[GATE.NOTIFICATIONS[0]] = []
+            file.write_text(json.dumps(fixture))
+            with self.assertRaises(GATE.GateError):
+                GATE.codeql_gate(root)
+
+    def test_malformed_run_and_tool_metadata(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            for runs in ("invalid", {}, [None], [{"tool": []}],
+                         [{"tool": {"driver": []}, "results": []}],
+                         [{"tool": {"driver": {"name": "CodeQL"}}, "results": {}}]):
+                (root / "python.sarif").write_text(json.dumps({"version": "2.1.0", "runs": runs}))
+                with self.assertRaises(GATE.GateError):
+                    GATE.codeql_gate(root)
