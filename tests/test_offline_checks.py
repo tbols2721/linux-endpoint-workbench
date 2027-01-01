@@ -64,7 +64,8 @@ class SarifTests(unittest.TestCase):
                            [{"level": "unknown"}],
                            [{"level": "warning", "message": "invalid"}],
                            [{"level": "warning", "message": None}],
-                           [{"level": "warning", "message": {"text": 1, "id": "synthetic"}}]]
+                           [{"level": "warning", "message": {"text": 1, "id": "synthetic"}}],
+                           [{"level": "warning", "message": {"id": "synthetic", "arguments": [1]}}]]
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
             file = root / "python.sarif"
@@ -83,6 +84,7 @@ class SarifTests(unittest.TestCase):
                     {"level": "warning"},
                     {"level": "note", "message": {}},
                     {"level": "none", "message": {"text": ""}},
+                    {"level": "note", "message": {"id": "synthetic-message", "arguments": ["synthetic"]}},
                 ]}]
                 file.write_text(json.dumps(fixture))
                 self.assertEqual(GATE.codeql_gate(root), 1)
@@ -106,3 +108,64 @@ class SarifTests(unittest.TestCase):
                 (root / "python.sarif").write_text(json.dumps({"version": "2.1.0", "runs": runs}))
                 with self.assertRaises(GATE.GateError):
                     GATE.codeql_gate(root)
+
+
+    def test_notification_effective_descriptor_and_override_levels(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            file = root / "python.sarif"
+            driver = {"name": "CodeQL", "notifications": [
+                {"id": "scanner-notice", "defaultConfiguration": {"level": "error"}},
+            ]}
+            notification = {"descriptor": {"id": "scanner-notice"}, "message": {"id": "synthetic-message", "arguments": ["fixture"]}}
+            invocation = {"executionSuccessful": True, "toolExecutionNotifications": [notification]}
+            run = {"tool": {"driver": driver}, "results": [], "invocations": [invocation]}
+            document = {"version": "2.1.0", "runs": [run]}
+
+            def write():
+                file.write_text(json.dumps(document))
+
+            write()
+            with self.assertRaisesRegex(GATE.GateError, "error notification"):
+                GATE.codeql_gate(root)
+            driver["notifications"][0]["defaultConfiguration"]["level"] = "warning"
+            invocation["notificationConfigurationOverrides"] = [
+                {"descriptor": {"index": 0}, "configuration": {"level": "error"}},
+            ]
+            write()
+            with self.assertRaisesRegex(GATE.GateError, "error notification"):
+                GATE.codeql_gate(root)
+            invocation["notificationConfigurationOverrides"][0]["configuration"]["level"] = "note"
+            write()
+            self.assertEqual(GATE.codeql_gate(root), 1)
+            invocation["notificationConfigurationOverrides"].append(
+                {"descriptor": {"id": "scanner-notice"}, "configuration": {"level": "note"}}
+            )
+            write()
+            with self.assertRaises(GATE.GateError):
+                GATE.codeql_gate(root)
+            invocation.pop("notificationConfigurationOverrides")
+            notification["descriptor"]["id"] = "missing"
+            write()
+            with self.assertRaises(GATE.GateError):
+                GATE.codeql_gate(root)
+
+    def test_notification_extension_descriptor_level(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            file = root / "python.sarif"
+            run = {
+                "tool": {"driver": {"name": "CodeQL"}, "extensions": [
+                    {"name": "query-pack", "notifications": [
+                        {"id": "notice", "defaultConfiguration": {"level": "error"}},
+                    ]},
+                ]},
+                "results": [],
+                "invocations": [{"executionSuccessful": True, "toolConfigurationNotifications": [
+                    {"descriptor": {"id": "notice", "index": 0,
+                                    "toolComponent": {"index": 0, "name": "query-pack"}}},
+                ]}],
+            }
+            file.write_text(json.dumps({"version": "2.1.0", "runs": [run]}))
+            with self.assertRaisesRegex(GATE.GateError, "error notification"):
+                GATE.codeql_gate(root)
