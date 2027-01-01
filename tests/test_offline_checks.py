@@ -62,7 +62,9 @@ class SarifTests(unittest.TestCase):
     def test_malformed_notification_metadata_fails_closed(self):
         invalid_notices = [None, {}, "notice", [None], [{"level": 1}],
                            [{"level": "unknown"}],
-                           [{"level": "warning", "message": "invalid"}]]
+                           [{"level": "warning", "message": "invalid"}],
+                           [{"level": "warning", "message": None}],
+                           [{"level": "warning", "message": {"text": 1, "id": "synthetic"}}]]
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
             file = root / "python.sarif"
@@ -78,6 +80,9 @@ class SarifTests(unittest.TestCase):
                 run["invocations"] = [{"executionSuccessful": True, field: [
                     {"level": "warning", "message": {"text": "synthetic warning"}},
                     {"message": {"text": "synthetic default warning"}},
+                    {"level": "warning"},
+                    {"level": "note", "message": {}},
+                    {"level": "none", "message": {"text": ""}},
                 ]}]
                 file.write_text(json.dumps(fixture))
                 self.assertEqual(GATE.codeql_gate(root), 1)

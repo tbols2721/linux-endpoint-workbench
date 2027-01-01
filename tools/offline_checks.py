@@ -83,12 +83,16 @@ def check_invocations(run):
                     raise GateError("Malformed CodeQL notification level.")
                 if level == "error":
                     raise GateError("CodeQL reported an error notification.")
-                message = notice.get("message")
-                if type(message) is not dict or not any(
-                    type(message.get(key)) is str and message[key]
-                    for key in ("text", "markdown", "id")
-                ):
-                    raise GateError("Malformed CodeQL notification message.")
+                # Message content is descriptive, not a severity signal. CodeQL
+                # may emit notices with omitted/empty message metadata. Reject
+                # malformed present structures; never infer level from prose.
+                if "message" in notice:
+                    message = notice["message"]
+                    if type(message) is not dict or any(
+                        key in message and type(message[key]) is not str
+                        for key in ("text", "markdown", "id")
+                    ):
+                        raise GateError("Malformed CodeQL notification message.")
 
 
 def codeql_gate(directory):
