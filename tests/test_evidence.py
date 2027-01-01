@@ -207,6 +207,27 @@ class RuleTests(unittest.TestCase):
         self.assertNotIn("aaaaaaaaaaaaaaaa", json.dumps(r))
         self.assertNotIn("bbbbbbbbbbbbbbbb", markdown(r))
 
+    def test_finding_observation_times_and_markdown(self):
+        r = analyze(*parse(FIXTURE))
+        mismatch = next(f for f in r["findings"] if f["rule_id"] == "integrity_digest_mismatch")
+        tool = next(f for f in r["findings"] if f["rule_id"] == "tool_request_outside_policy")
+        coincidence = next(f for f in r["findings"] if f["rule_id"] == "activity_cpu_coincidence")
+        unknown = next(f for f in r["findings"] if f["rule_id"] == "telemetry_unavailable")
+        self.assertEqual(mismatch["observed_at"], 1800003570)
+        self.assertIn("not a current status", mismatch["detail"])
+        self.assertEqual(tool["observed_at"], 1800003570)
+        self.assertEqual(coincidence["observed_at"], 1800003575)
+        self.assertIsNone(unknown["observed_at"])
+        output = markdown(r)
+        self.assertIn("Observed at (UTC epoch)", output)
+        self.assertIn("| `model-demo` | integrity | available | 1800003590 |", output)
+        self.assertIn("| `host-demo` | activity | denied | unknown |", output)
+        b = fixture()
+        b["analysis_at"] += 3601
+        stale = next(f for f in report(b)["findings"]
+                     if f["rule_id"] == "telemetry_stale" and f["asset_id"] == "model-demo")
+        self.assertEqual(stale["observed_at"], 1800003590)
+
     def test_unknown_states_stale_and_unreported(self):
         for state in ("missing", "denied", "unsupported", "timeout"):
             b = fixture()

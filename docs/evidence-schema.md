@@ -114,6 +114,11 @@ The JSON report includes schema/report versions, bundle ID, SHA-256 of exact
 input bytes, analysis_at, coverage rows, findings, counts and limitations.
 A report does not contain the original observed/approved digest values or the
 input path. Input fingerprinting detects byte changes; it is not authentication.
+Each finding includes nullable `observed_at`: the event timestamp for a supplied
+observation, the telemetry timestamp for a stale signal, or the latest contributing
+sample timestamp for a correlation. Unknowns without an observation use null.
+Markdown displays the observation reference time for coverage and findings; an old
+mismatch is not an assertion of current compromise.
 Finding IDs are deterministic SHA-256 of canonical finding fields, sorted
 evidence references and measurements. Findings are sorted by asset/rule/ID.
 No current clock, randomness, inference API or external data affects results.

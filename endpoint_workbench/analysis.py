@@ -29,11 +29,11 @@ def analyze(bundle, input_sha256):
     findings, coverage = [], []
     now = bundle["analysis_at"]
 
-    def add(rule, category, aid, refs, detail, signal=None, measurements=None):
+    def add(rule, category, aid, refs, detail, signal=None, measurements=None, observed_at=None):
         evidence = sorted(set(refs))
         value = {"rule_id": rule, "category": category, "asset_id": aid,
                  "signal": signal, "evidence_refs": evidence,
-                 "detail": detail, "measurements": measurements,
+                 "detail": detail, "measurements": measurements, "observed_at": observed_at,
                  "confidence_scope": "supplied_evidence_only"}
         value["finding_id"] = hashlib.sha256(
             json.dumps(value, sort_keys=True, separators=(",", ":")).encode()
@@ -62,7 +62,7 @@ def analyze(bundle, input_sha256):
                 if state == "stale":
                     add("telemetry_stale", "unknown", aid, refs,
                         "Supplied signal is older than the fixed freshness threshold.", signal,
-                        {"age_seconds": now - observed, "threshold_seconds": STALE_SECONDS})
+                        {"age_seconds": now - observed, "threshold_seconds": STALE_SECONDS}, observed_at=observed)
                 elif state != "available":
                     add("telemetry_unavailable", "unknown", aid, refs,
                         "Supplied signal is unavailable; coverage is unknown.", signal,
@@ -85,8 +85,8 @@ def analyze(bundle, input_sha256):
                     if event["payload"]["observed_sha256"] != baseline:
                         add("integrity_digest_mismatch", "observation", aid,
                             [ar, f"telemetry:{event['telemetry_id']}", f"event:{event['id']}"],
-                            "Supplied digest differs from supplied approved digest; not proof of compromise.",
-                            "integrity")
+                            "At the supplied observation time, the digest differed from the supplied approved digest; not a current status or proof of compromise.",
+                            "integrity", observed_at=event["observed_at"])
 
         if kind == "ai_agent":
             policy = asset.get("allowed_actions")
@@ -99,8 +99,8 @@ def analyze(bundle, input_sha256):
                     if action not in policy:
                         add("tool_request_outside_policy", "observation", aid,
                             [ar, f"telemetry:{event['telemetry_id']}", f"event:{event['id']}"],
-                            "Fixture reports a request outside declared policy; execution or enforcement is not established.",
-                            "tool_request", {"action": action})
+                            "At the supplied observation time, the fixture reports a request outside declared policy; execution, enforcement and current status are not established.",
+                            "tool_request", {"action": action}, observed_at=event["observed_at"])
 
         if {"activity", "performance"} <= EXPECTED[kind]:
             windows = defaultdict(lambda: {"activity": [], "performance": []})
@@ -120,7 +120,8 @@ def analyze(bundle, input_sha256):
                         measurements={"window_start": start, "window_seconds": WINDOW_SECONDS,
                                       "activity_count": count, "cpu_percent_max": cpu,
                                       "activity_threshold": ACTIVITY_THRESHOLD,
-                                      "cpu_threshold": CPU_THRESHOLD})
+                                      "cpu_threshold": CPU_THRESHOLD},
+                        observed_at=max(event["observed_at"] for event in group["activity"] + group["performance"]))
 
     findings.sort(key=lambda item: (item["asset_id"], item["rule_id"], item["finding_id"]))
     return {"report_version": 1, "evidence_schema_version": 1, "bundle_id": bundle["bundle_id"],
@@ -136,12 +137,13 @@ def markdown(report):
              f"Input SHA-256: `{report['input_sha256']}`",
              f"Analysis reference time (UTC epoch seconds): `{report['analysis_at']}`", "",
              "## Coverage (not health)", "",
-             "| Asset | Signal | State | Evidence | Events |",
-             "|---|---|---|---|---|"]
+             "| Asset | Signal | State | Observed at (UTC epoch) | Evidence | Events |",
+             "|---|---|---|---|---|---|"]
     for row in report["coverage"]:
         refs = ", ".join(f"`{ref}`" for ref in row["evidence_refs"])
+        observed = row["observed_at"] if row["observed_at"] is not None else "unknown"
         lines.append(f"| `{row['asset_id']}` | {row['signal']} | {row['state']} | "
-                     f"{refs} | {row['event_count']} |")
+                     f"{observed} | {refs} | {row['event_count']} |")
     lines.extend(["", "## Findings", ""])
     if not report["findings"]:
         lines.append("No rule matched the supplied observations. This does not establish safety.")
@@ -149,7 +151,10 @@ def markdown(report):
         refs = ", ".join(f"`{ref}`" for ref in finding["evidence_refs"])
         lines += [f"### {finding['rule_id']} — {finding['category']}", "",
                   f"Asset: `{finding['asset_id']}`; evidence: {refs}.",
-                  finding["detail"], f"Finding ID: `{finding['finding_id']}`."]
+                  finding["detail"],
+                  f"Observed at (UTC epoch; latest contributing sample for correlation): "
+                  f"`{finding['observed_at'] if finding['observed_at'] is not None else 'unknown'}`.",
+                  f"Finding ID: `{finding['finding_id']}`."]
         if finding["measurements"] is not None:
             lines.append("Measurements: `" + json.dumps(finding["measurements"], sort_keys=True) + "`.")
         lines.append("")
