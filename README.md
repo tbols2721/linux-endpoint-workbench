@@ -70,6 +70,30 @@ An accepted bundle can still be false, incomplete, stale, or unsafe. Treat even
 the fingerprint and counts as potentially sensitive; keep receipts local.
 See the [intake receipt contract](docs/evidence-schema.md#structural-intake-receipt-v1).
 
+## Compare two supplied representations
+
+When validating an offline producer or preserving an archived synthetic
+snapshot, use `compare` on two explicit local files with the same declared
+bundle ID, analysis reference time, asset IDs/kinds and policy/digest
+references. It distinguishes exact byte equality from equality of typed
+records (collection order is ignored), and from equality of the existing
+analyzer's output records. A difference in supplied evidence is not necessarily
+a difference in rule output. A difference in rule output is not a new threat
+or evidence of remediation.
+
+```sh
+python3 -B -m endpoint_workbench compare --reference fixtures/synthetic.json \
+  --input fixtures/synthetic.json --format json
+```
+
+Only aggregate row and finding counts plus the two exact input fingerprints
+are returned; no raw identifiers, timestamps, policies, event values or paths.
+Malformed input or incompatible declared scope fails closed with a sanitized
+stderr diagnostic and no partial comparison. Neither file is authenticated or
+assumed authoritative; the reference is simply the supplied comparison input.
+Use only approved, minimized synthetic evidence. See the
+[comparison contract](docs/evidence-schema.md#supplied-snapshot-comparison-v1).
+
 ## Synthetic stress benchmark
 
 Generate reproducible benign evidence and a separate ground-truth report:

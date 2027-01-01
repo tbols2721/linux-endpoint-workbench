@@ -103,6 +103,119 @@ provenance and verifying data sources for generative AI systems. These are
 design inputs, not certification, a claim of source provenance verification,
 or a test of real AI-generated attacks. The workbench does not invoke a model.
 
+## Supplied snapshot comparison v1
+
+The `compare` command is an optional offline regression and inspection tool
+for **two representations of the same declared snapshot**, not a longitudinal
+endpoint comparison. It requires exactly one `--reference` and one
+`--input` local JSON file, each read through the same bounded file reader and
+schema parser as the single-input commands. Both must pass. The files are
+read separately, not as an atomic capture of any real system. Max input size
+is 524,288 bytes per file; no live telemetry, new data source or privileges.
+
+```sh
+python3 -B -m endpoint_workbench compare --reference fixtures/synthetic.json \
+  --input fixtures/synthetic.json --format json
+```
+
+A comparison proceeds only when these validated declarations agree:
+
+- `bundle_id` and `analysis_at`: same declared bundle and reference time.
+- Asset IDs and kinds: exactly the same scoped set.
+- Each asset's supplied approved digest and allowed-action policy: exact
+  comparison, except that the order of allowed actions does not matter.
+  A missing action policy differs from an explicitly empty policy. A missing
+  digest differs from a declared digest. No reference is implied or fetched.
+
+The contract assesses declared compatibility only. It does not verify that
+IDs relate to the same endpoint, that capture times are correct, that an
+operator authorized the supplied actions, or that either input is genuine.
+
+For a compatible scope, the result is JSON with
+`comparison_report_version`: 1, `assessment`:
+`supplied_snapshot_comparison_only`, `status`: `compared`,
+`source_authentication` and `action_authorization`: `not_performed`,
+`collection_completeness_verified`: false, schema and analyzer report
+versions, fixed limitations and these result fields:
+
+| Field | Meaning |
+|---|---|
+| `reference_input_sha256`, `candidate_input_sha256` | SHA-256 over each exact accepted input byte sequence |
+| `exact_bytes_equal` | Direct equality of those two input byte sequences, independent of hashing |
+| `typed_records_equal` | Exact type-preserving equality of all validated declarations and records, ignoring order of asset/telemetry/event collections and allowed-action lists |
+| `analyzer_records_equal` | Equality of the existing analyzer's coverage and finding records, not equality of raw evidence |
+| `asset_count` | Count of assets in the matching declared scope |
+| `record_deltas` | Aggregate row counts for telemetry and events, matching rows by their exact declared IDs |
+| `finding_deltas` | Counts of exact existing analyzer findings per unknown/observation/correlation category |
+| `coverage_delta` | Aggregate comparison of exact analyzer coverage rows matched by asset ID and signal |
+
+For telemetry/events and analyzer coverage, each group has
+`reference_count`, `candidate_count`, `unchanged`, `changed`,
+`reference_only`, `candidate_only`. Shared keys are matched exactly;
+`changed` means their complete records differ. No heuristic entity resolution
+is performed. For findings the analyzer is run separately against both
+accepted inputs, then complete finding records are compared as a multiset
+within each existing category; all fields, including provenance references,
+affect equality. Findings have no `changed` bucket because modified records
+appear as one reference-only and one candidate-only record. Counting
+multiplicity avoids hiding duplicate generated records. All deltas are
+aggregate, bounded by the schema or the existing rule output. They do not
+reveal row keys, raw rule measurement values, approved/observed digests, action
+labels, timestamps or paths. Fingerprints and aggregate counts may still link
+copies or disclose record volumes; retain them privately.
+
+These equality rules operate only on validated v1 data. Object key order and
+JSON formatting are irrelevant to typed equality; approved declaration list
+order, telemetry/event collection order and action-list order are explicitly
+nonsemantic in this schema. Serialization to sorted JSON for internal exact
+record comparisons is **not** an implementation of RFC 8785 JCS, which
+preserves array order. There is no normalized evidence digest, fuzzy matching
+or external comparison API.
+
+The command prints a complete comparison on stdout and exits 0 if the
+comparison was performed, even when differences exist. A consuming tool must
+read the equality fields; 0 is **not** an assertion of identity or safety.
+If either input fails, exit 1 with no stdout; stderr contains a fixed
+`status`: `rejected`, `failed_side` (reference/candidate),
+`failed_stage` and `detail` from the intake-stage vocabulary above.
+It stops at the first rejected input (reference first). If both inputs
+validate but scope differs, exit 1 with no stdout and `status`:
+`not_comparable`, `scope_mismatches` drawn in fixed order from
+`bundle_identity`, `analysis_reference_time`, `asset_scope` and
+`declared_references`. The final reference check is performed only when
+asset IDs and kinds match; no cross-scope policy comparison. Neither failure
+form includes fingerprints, counts, raw error text or partial delta.
+Invalid arguments (including repeated reference or input on compare) exit 2
+with the ordinary sanitized error. Markdown renders the same scope and counts.
+
+### Acceptance cases (synthetic)
+
+- Same exact bytes: all three equality flags true.
+- Reordered arrays/action list or whitespace/object-key changes, but no
+  altered fields: byte equality false, typed and analyzer equality true.
+- Same observation count with a different supplied action/record: exact
+  typed delta and potentially changed analyzer finding records.
+- A different mismatching supplied digest that still yields the same mismatch
+  finding: typed equality false, analyzer equality true. A fixed analyzer rule
+  does not encode every supplied value.
+- Changing a declared time, bundle ID, asset kind/set or reference policy
+  prevents comparison. Omitted vs empty references are distinct.
+- Duplicate keys/rows, unsupported numbers/bools, malformed UTF-8/JSON,
+  resource limits or missing/FIFO files fail closed, with no partial report.
+- Near-limit generated fixtures retain a fixed aggregate output shape;
+  reversing row order produces no typed or analyzer changes.
+
+[Secure Hash Standard, NIST FIPS 180-4 (August 2015)](https://csrc.nist.gov/pubs/fips/180-4/upd1/final)
+defines SHA-256 message digests; digest comparison detects byte changes, not
+source authentication or action authorization. [RFC 8785, section 3.2.3
+(June 2020)](https://www.rfc-editor.org/rfc/rfc8785.html) preserves array
+ordering for general JSON canonicalization; this workbench intentionally
+uses a narrower, schema-defined equality relation. RFC 8259's parser bounds
+and the NIST AI 600-1 source-verification guidance discussed above still
+apply. These design references do not imply certification, verified
+provenance, or operational detection performance.
+
+## Bundle
 ## Bundle
 
 Required root object fields:
