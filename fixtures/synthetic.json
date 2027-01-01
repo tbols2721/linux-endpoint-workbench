@@ -1,0 +1,26 @@
+{
+  "schema_version": 1,
+  "bundle_id": "synthetic-demo-01",
+  "analysis_at": 1800003600,
+  "assets": [
+    {"id": "model-demo", "kind": "model_artifact", "approved_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"},
+    {"id": "agent-demo", "kind": "ai_agent", "allowed_actions": ["read_workspace"]},
+    {"id": "host-demo", "kind": "host"},
+    {"id": "dependency-demo", "kind": "dependency"}
+  ],
+  "telemetry": [
+    {"id": "t-integrity", "asset_id": "model-demo", "signal": "integrity", "state": "available", "observed_at": 1800003590},
+    {"id": "t-agent", "asset_id": "agent-demo", "signal": "tool_request", "state": "available", "observed_at": 1800003590},
+    {"id": "t-activity", "asset_id": "agent-demo", "signal": "activity", "state": "available", "observed_at": 1800003590},
+    {"id": "t-cpu", "asset_id": "agent-demo", "signal": "performance", "state": "available", "observed_at": 1800003590},
+    {"id": "t-host-activity", "asset_id": "host-demo", "signal": "activity", "state": "denied"},
+    {"id": "t-host-cpu", "asset_id": "host-demo", "signal": "performance", "state": "timeout"},
+    {"id": "t-dependency", "asset_id": "dependency-demo", "signal": "integrity", "state": "unsupported"}
+  ],
+  "events": [
+    {"id": "e-digest", "asset_id": "model-demo", "telemetry_id": "t-integrity", "kind": "integrity", "observed_at": 1800003570, "payload": {"observed_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"}},
+    {"id": "e-tool", "asset_id": "agent-demo", "telemetry_id": "t-agent", "kind": "tool_request", "observed_at": 1800003570, "payload": {"action": "write_workspace"}},
+    {"id": "e-activity", "asset_id": "agent-demo", "telemetry_id": "t-activity", "kind": "activity", "observed_at": 1800003570, "payload": {"count": 120}},
+    {"id": "e-cpu", "asset_id": "agent-demo", "telemetry_id": "t-cpu", "kind": "performance", "observed_at": 1800003575, "payload": {"cpu_percent": 85}}
+  ]
+}
